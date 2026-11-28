@@ -7,9 +7,9 @@ import { appendSnapshot, clamp, controlAcknowledged, paddleTarget, sampleTimelin
 import type { PongFrameState, PongSnapshot } from '../lib/pongTimeline';
 export type { PongFrameState } from '../lib/pongTimeline';
 
-type Props = { orientation?:PongOrientation; renderDelayMs?:number; now?:()=>number; onPresentedScore?:(a:number,b:number)=>void; state:PongFrameState|null; width:number; height:number; playing:boolean; mySide:'A'|'B'|null; allowedDirections:number[]; held:{up:boolean;down:boolean} };
+type Props = { orientation?:PongOrientation; renderDelayMs?:number; now?:()=>number; onPresentedScore?:(a:number,b:number)=>void; state:PongFrameState|null; width:number; height:number; playing:boolean; waitingForStart?:boolean; mySide:'A'|'B'|null; allowedDirections:number[]; held:{up:boolean;down:boolean} };
 
-export const PongArena=memo(function PongArena({state,width,height,orientation='classic',playing,mySide,allowedDirections,held,renderDelayMs,now=serverNow,onPresentedScore}:Props){
+export const PongArena=memo(function PongArena({state,width,height,orientation='classic',playing,waitingForStart=false,mySide,allowedDirections,held,renderDelayMs,now=serverNow,onPresentedScore}:Props){
  const rotated=orientation==='rotated';
  const paddleHeight=(rotated?width:height)*0.2;
  const ballX=useRef(new Animated.Value(width/2-6)).current;
@@ -19,7 +19,7 @@ export const PongArena=memo(function PongArena({state,width,height,orientation='
  const history=useRef<PongSnapshot[]>([]);
  const paddles=useRef({A:0.5,B:0.5});
  const fence=useRef({up:-Infinity,down:-Infinity});
- const params=useRef({playing,mySide,allowedDirections,held});
+ const params=useRef({playing,waitingForStart,mySide,allowedDirections,held});
  useEffect(()=>{
   const prior=params.current.held;
   const latest=history.current[history.current.length-1]?.state;
@@ -29,8 +29,8 @@ export const PongArena=memo(function PongArena({state,width,height,orientation='
    const at=Date.parse(latest?.[key]??'');
    fence.current[direction]=Number.isFinite(at)?at:0;
   }
-  params.current={playing,mySide,allowedDirections,held};
- },[playing,mySide,allowedDirections,held]);
+  params.current={playing,waitingForStart,mySide,allowedDirections,held};
+ },[playing,waitingForStart,mySide,allowedDirections,held]);
  useEffect(()=>{
   if(!state)return;
   const next=appendSnapshot(history.current,state);
@@ -70,7 +70,9 @@ export const PongArena=memo(function PongArena({state,width,height,orientation='
      const prior=paddles.current[side];
      paddles.current[side]=local?stepLocalPaddle(prior,dt,up,down,target,acknowledged):target;
     }
-    const position=pongDisplayPosition(sampled.x,sampled.y,orientation);
+    // Frames can arrive between the last countdown render and its boundary.
+    // Keep the serve visibly centered until the countdown has disappeared.
+    const position=pongDisplayPosition(cfg.waitingForStart?0.5:sampled.x,cfg.waitingForStart?0.5:sampled.y,orientation);
     ballX.setValue(position.x*width-6);ballY.setValue(position.y*height-6);
     leftY.setValue(paddles.current.A*(rotated?width:height)-paddleHeight/2);
     rightY.setValue(paddles.current.B*(rotated?width:height)-paddleHeight/2);

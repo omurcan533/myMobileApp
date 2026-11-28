@@ -9,6 +9,7 @@ const flatten=style=>Array.isArray(style)?Object.assign({},...style.map(flatten)
 const nodes=tree=>tree==null||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const text=tree=>tree==null||typeof tree==='boolean'?'':Array.isArray(tree)?tree.map(text).join(' '):typeof tree==='object'?text(tree.props?.children):String(tree);
 function mount(file,exportName,initial){
+ const frames=new Map();let frameId=0;
  const slots=[],effects=[];let index=0,props=initial;
  const equal=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
  const react={__esModule:true,memo:fn=>fn,useState(init){const i=index++;if(!(i in slots))slots[i]=typeof init==='function'?init():init;return[slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v];},
@@ -29,9 +30,9 @@ function mount(file,exportName,initial){
   './ui':{Text:'Text',Muted:'Muted',Title:'Title',Btn:'Btn',Card:'Card'},
  };
  const exports={};const source=ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- vm.runInNewContext(source,{exports,performance:{now:()=>1000},requestAnimationFrame:()=>1,cancelAnimationFrame(){},require:name=>{assert.ok(name in modules,name);return modules[name];}});
+ vm.runInNewContext(source,{exports,performance:{now:()=>1000},requestAnimationFrame:fn=>{const id=++frameId;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id),require:name=>{assert.ok(name in modules,name);return modules[name];}});
  const expand=tree=>tree==null||typeof tree!=='object'?tree:Array.isArray(tree)?tree.map(expand):typeof tree.type==='function'?expand(tree.type(tree.props)):{...tree,props:{...tree.props,children:expand(tree.props?.children)}};
- return {render(next=props){props=next;index=0;const result=expand(exports[exportName](props));for(const effect of effects.splice(0))effect();return result;}};
+ return {draw(){const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn());},render(next=props){props=next;index=0;const result=expand(exports[exportName](props));for(const effect of effects.splice(0))effect();return result;}};
 }
 
 test('a rotated Pong court anchors paddles to opposite ends with no inherited top offset',()=>{
@@ -42,6 +43,24 @@ test('a rotated Pong court anchors paddles to opposite ends with no inherited to
  const bottom=flatten(views.find(n=>flatten(n.props.style).backgroundColor==='#BAB4FC').props.style);
  assert.equal(top.top,8);assert.equal(top.bottom,undefined);assert.equal(top.height,10);
  assert.equal(bottom.bottom,8);assert.equal(bottom.top,undefined);assert.equal(bottom.height,10);
+});
+
+test('moving server frames cannot move the ball under the last countdown number in either orientation',()=>{
+ for(const orientation of ['classic','rotated']){
+  const state={x:0.84,y:0.24,vx:0.46,vy:0.23,ay:0.5,by:0.5,scoreA:0,scoreB:0,tick:new Date(1000).toISOString()};
+  const props={state,width:240,height:300,orientation,playing:false,waitingForStart:true,mySide:'B',allowedDirections:[-1,1],held:{up:false,down:false}};
+  const h=mount('../components/PongArena.tsx','PongArena',props);
+  const tree=h.render();
+  const ball=nodes(tree).find(n=>n.type==='AnimatedView'&&flatten(n.props.style).backgroundColor==='#FFFFFF');
+  const position=()=>Array.from(flatten(ball.props.style).transform,item=>Object.values(item)[0].value);
+  h.draw();assert.deepEqual(position(),[114,144]);
+  h.render({...props,state:{...state,x:0.9,tick:new Date(1001).toISOString()}});
+  h.draw();assert.deepEqual(position(),[114,144],'new frames stay centered until number is removed');
+  h.render({...props,playing:true,waitingForStart:false});h.draw();
+  assert.notDeepEqual(position(),[114,144],'ball moves as soon as the countdown is removed');
+  h.render({...props,waitingForStart:false});h.draw();
+  assert.notDeepEqual(position(),[114,144],'pause and final snapshots are not reset to the center');
+ }
 });
 
 test('practice arrows use equal icon boxes and equally sized buttons',()=>{

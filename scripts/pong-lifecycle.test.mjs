@@ -22,7 +22,7 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   close(){this.readyState=3;this.onclose?.();}
   message(message){this.onmessage?.({data:JSON.stringify(message)});}
  };
- let index=0,dirty=false,nextTimer=1,subscriptions=0,removed=0,serverClock=20000;
+ let index=0,dirty=false,nextTimer=1,subscriptions=0,removed=0,serverClock=20000,monotonicClock=20000;
  const equal=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
  const react={__esModule:true,Fragment:'Fragment',memo:f=>f,
   createElement:(type,props,...children)=>({type,props:{...props,children}}),
@@ -50,11 +50,12 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
  const addTimer=(fn,ms)=>{const id=nextTimer++;timers.set(id,{fn,ms});return id;};
  const exports={};
  const source=ts.transpileModule(readFileSync(new URL('../components/PongDuel.tsx',import.meta.url),'utf8')+'\nexport { PongMatch };',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
- vm.runInNewContext(source,{exports,process:{env:{EXPO_PUBLIC_PONG_SERVER_URL:endpoint}},WebSocket,require:name=>{assert.ok(name in modules,name);return modules[name];},setInterval:addTimer,clearInterval:id=>timers.delete(id),setTimeout:addTimer,clearTimeout:id=>timers.delete(id),performance:{now:()=>20000},console});
+ vm.runInNewContext(source,{exports,process:{env:{EXPO_PUBLIC_PONG_SERVER_URL:endpoint}},WebSocket,require:name=>{assert.ok(name in modules,name);return modules[name];},setInterval:addTimer,clearInterval:id=>timers.delete(id),setTimeout:addTimer,clearTimeout:id=>timers.delete(id),performance:{now:()=>monotonicClock},console});
  const me={id:'a',user_id:'ua',nickname:'A',team_side:'A',is_host:false};
  const props={live,mg:{id:'game',starts_at:startsAt,pong_state:frame(1000)},ctx:{me,data:{room:{paused:false,phase_ends_at:new Date(300000).toISOString()},players:[me,{id:'b',user_id:'ub',nickname:'B',team_side:'A'},{id:'c',nickname:'C',team_side:'B'}]}}};
  return {props,calls,timers,sockets,
   setServerClock(value){serverClock=value;},
+  setMonotonicClock(value){monotonicClock=value;},
   get subscriptions(){return subscriptions;},get removed(){return removed;},
   broadcast:state=>listeners.get('pong_frame')({payload:{state}}),
   render(){let tree;let attempts=0;do{dirty=false;index=0;tree=exports.PongMatch(props);assert.ok(++attempts<10,'render must settle');}while(dirty);for(const [i,e]of pending){slots[i]?.cleanup?.();slots[i]={deps:e.deps,cleanup:e.fn()};}pending.clear();return tree;},
@@ -121,7 +122,7 @@ test('dedicated Pong sends controls over the socket and ignores legacy broadcast
   assert.equal(arena.props.renderDelayMs,115);
   socket.message({type:'pong',id:19960,serverTime:80000});
   assert.equal(arena.props.now(),80020);
-  const control=nodes(tree,'Pressable').find(n=>n.props.onPressIn);
+  const control=nodes(h.render(),'Pressable').find(n=>n.props.onPressIn);
   assert.equal(control.props.disabled,false);
   control.props.onPressIn();
   control.props.onPressOut();
@@ -156,6 +157,7 @@ test('Pong shows connection waiting without a fake countdown or playable control
   h.props.mg.pong_bootstrap_pending=true;
   h.render();await flush();const socket=h.sockets[0];socket.onopen();
   socket.message({type:'frame',state:frame(20000),paused:false});
+  socket.message({type:'pong',id:20000,serverTime:20000});
   let tree=h.render();
   assert.match(JSON.stringify(tree),/The match clock has not started yet/);
   assert.equal(nodes(tree,'PongArena')[0].props.playing,false);
@@ -164,9 +166,38 @@ test('Pong shows connection waiting without a fake countdown or playable control
   h.props.mg={...h.props.mg,pong_bootstrap_pending:false,starts_at:new Date(23000).toISOString()};
   tree=h.render();assert.ok(JSON.stringify(tree).includes('Get ready! Match starting'));
   assert.equal(nodes(tree,'PongArena')[0].props.playing,false);
-  h.setServerClock(23100);[...h.timers.values()].find(timer=>timer.ms===120).fn();
+  h.setMonotonicClock(23100);[...h.timers.values()].find(timer=>timer.ms===120).fn();
   tree=h.render();assert.equal(nodes(tree,'PongArena')[0].props.playing,true);
   assert.ok(nodes(tree,'Pressable').filter(n=>n.props.onPressIn).every(n=>!n.props.disabled));
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('Pong countdown and court use the same socket clock even when the general clock is behind',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong',startsAt:new Date(23000).toISOString()});
+ const countdown=tree=>nodes(tree,'View').find(n=>n.props.testID==='pong-start-countdown');
+ try{
+  h.render();await flush();const socket=h.sockets[0];socket.onopen();
+  socket.message({type:'frame',state:frame(20000),paused:false});
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,false,'wait for an actual socket clock sample');
+  socket.message({type:'pong',id:19900,serverTime:20750});
+  h.render();
+  const interval=[...h.timers.values()].find(timer=>timer.ms===120);
+  h.setMonotonicClock(22199);interval.fn();
+  let tree=h.render(),arena=nodes(tree,'PongArena')[0];
+  assert.equal(nodes(countdown(tree),'Text')[0].props.children[0],1);
+  assert.equal(arena.props.now(),22999);
+  assert.equal(arena.props.playing,false);assert.equal(arena.props.waitingForStart,true);
+  // A moving frame can reach React before the countdown boundary callback.
+  socket.message({type:'frame',state:frame(23010,{x:0.52}),paused:false});
+  tree=h.render();assert.equal(nodes(tree,'PongArena')[0].props.waitingForStart,true);
+  h.setMonotonicClock(22201);interval.fn();tree=h.render();arena=nodes(tree,'PongArena')[0];
+  assert.equal(countdown(tree),undefined);
+  assert.equal(arena.props.playing,true);assert.equal(arena.props.waitingForStart,false);
+  socket.message({type:'pong',id:22201,serverTime:22900});
+  tree=h.render();
+  assert.equal(countdown(tree),undefined,'a later clock estimate cannot bring the countdown back');
+  assert.equal(nodes(tree,'PongArena')[0].props.playing,true);
  }finally{h.close();}
  assert.equal(h.timers.size,0);
 });

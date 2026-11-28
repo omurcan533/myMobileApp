@@ -47,6 +47,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const waitingForServer=dedicated&&mg.pong_bootstrap_pending===true;
  const socketRef=useRef<WebSocket|null>(null);
  const [socketReady,setSocketReady]=useState(false);
+ const [socketClockReady,setSocketClockReady]=useState(false);
  const pongClockOffset=useRef<number|null>(null);
  const pongNow=useCallback(()=>pongClockOffset.current===null ? serverNow() : performance.now()+pongClockOffset.current,[]);
  const [presentedScore,setPresentedScore]=useState<{a:number;b:number}|null>(null);
@@ -77,6 +78,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const [held,setHeld]=useState({up:false,down:false});
  const [choiceBusy,setChoiceBusy]=useState(false);
  const [clock,setClock]=useState(serverNow());
+ const [startedAt,setStartedAt]=useState<number|null>(null);
  const cheerChannel=useRef<ReturnType<typeof supabase.channel>|null>(null);
  const previousScores=useRef<{a:number;b:number}|null>(null);
  const activeDirections=useRef(new Set<number>());
@@ -97,8 +99,9 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const playerName=(id?:string)=>players.find(p=>p.id===id)?.nickname??loc('Oyuncu','Player');
 
  const goAt=mg.starts_at?Date.parse(mg.starts_at):0;
- const countdown=live&&goAt&&!waitingForServer?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
- const active=live&&!waitingForServer&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
+ const clockReady=!dedicated||socketClockReady;
+ const countdown=live&&goAt&&!waitingForServer&&startedAt!==goAt?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
+ const active=live&&clockReady&&!waitingForServer&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
  const myIds=players.filter(p=>p.user_id===me.user_id).map(p=>p.id);
  if(!myIds.includes(me.id))myIds.push(me.id);
  const mySlot=state?(['a1','a2','b1','b2'] as const).find(k=>myIds.includes(state[k])):undefined;
@@ -109,18 +112,20 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const needsModeChoice=live&&!mg.starts_at&&teamSize===2&&players.length===3;
 
  useEffect(()=>{
-  if(!live||!goAt)return;
+  if(!live||!goAt||!clockReady||waitingForServer)return;
+  const readClock=dedicated?pongNow:serverNow;
   // Clock synchronization can move the estimated boundary after scheduling.
   // Stop polling only when the current server estimate actually passes it.
   const update=()=>{
-   const current=serverNow();
+   const current=readClock();
    setClock(current);
-   if(current>=goAt){clearInterval(interval);clearTimeout(boundary);}
+   if(current>=goAt){setStartedAt(goAt);clearInterval(interval);clearTimeout(boundary);}
   };
   const interval=setInterval(update,120);
-  const boundary=setTimeout(update,Math.max(0,goAt-serverNow())+1);
+  const boundary=setTimeout(update,Math.max(0,goAt-readClock())+1);
+  update();
   return ()=>{clearInterval(interval);clearTimeout(boundary);};
- },[live,goAt]);
+ },[live,goAt,clockReady,waitingForServer,dedicated,pongNow]);
  const scoreA=dedicated&&active ? presentedScore?.a??0 : state?.scoreA;
  const scoreB=dedicated&&active ? presentedScore?.b??0 : state?.scoreB;
  useEffect(()=>{
@@ -165,6 +170,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
   const reconnect=()=>{
    if(closed||finished)return;
    setSocketReady(false);
+   setSocketClockReady(false);
    retry=setTimeout(()=>{void connect();},Math.min(3000,350*2**Math.min(retries++,4)));
   };
   const connect=async()=>{
@@ -192,6 +198,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
        const best=clockSamples.reduce((a,b)=>a.rtt<=b.rtt?a:b);
        const current=pongClockOffset.current;
        pongClockOffset.current=current===null?best.offset:current+(best.offset-current)*0.2;
+       setClock(pongNow());
+       setSocketClockReady(true);
       }
       return;
      }
@@ -239,7 +247,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
    socketRef.current=null;
    socket?.close();
   };
- },[dedicated,mg.id,presentScore,recordFrameArrival,recordMetric]);
+ },[dedicated,mg.id,pongNow,presentScore,recordFrameArrival,recordMetric]);
 
  // Ağ güncellemeleri yalnızca oyun durumunu sabitler; 60 FPS çizim PongArena içinde yapılır.
  useEffect(()=>{
@@ -442,8 +450,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
    {mg.starts_at && state ? (
     <View style={styles.arenaContainer}>
-     <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} mySide={mySide} allowedDirections={directions} held={held}/>
-     {countdown>0&&(!dedicated||socketReady)&&<View pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
+     <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} waitingForStart={live&&!serverFinished&&(waitingForServer||countdown>0)} mySide={mySide} allowedDirections={directions} held={held}/>
+     {countdown>0&&clockReady&&(!dedicated||socketReady)&&<View testID="pong-start-countdown" pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
      {goal&&<View pointerEvents="none" style={styles.goalOverlay}><Title size={19}>⚽ {loc('GOOOL! TAKIM','GOAL! TEAM')} {goal.side} 🎉</Title></View>}
     </View>
    ) : !state ? <Muted>{loc('Maç hazırlanıyor…','Preparing match…')}</Muted> : null}
