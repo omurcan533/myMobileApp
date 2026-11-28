@@ -3,6 +3,10 @@ import { supabase } from './supabase';
 import type { GameMode, GameResults, Side } from './types';
 
 const MESSAGES: Record<string, string> = {
+  players_not_ready: 'Bazı oyuncular henüz hazır değil.',
+  readiness_closed: 'Bu hazırlık aşaması sona erdi. Güncel oyun bekleniyor.',
+  invalid_ready_state: 'Hazır durumu kaydedilemedi.',
+  readiness_unavailable: 'Hazırlık durumu yüklenemedi. Bağlantını kontrol edip yeniden dene.',
   community_consent_required: 'Devam etmeden topluluk kurallarını kabul et.',
   account_restricted: 'Bu hesap kısıtlandı. Destek adresinden itiraz edebilirsin.',
   blocked_room: 'Engelleme nedeniyle bu odaya katılamazsın.',

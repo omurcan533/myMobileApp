@@ -1,12 +1,11 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, Pressable, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { AppState, Pressable, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Avatar, Btn, Card, Chip, Eyebrow, Float, IconBtn, IconName, Input, Muted, ProgressBar, Reveal, Screen,
-  SectionLabel, SwipeTabGroup, swipeTabIconScale, swipeTabTint, TabBar, TabItem, Tap, Text, Title, useToast,
+  Avatar, Btn, Card, Chip, Eyebrow, Float, IconBtn, IconName, Input, Muted, ProgressBar, Reveal, Screen, Sheet,
+  SectionLabel, TabBar, TabItem, Tap, Text, Title, useToast,
 } from '../components/ui';
 import { api, type OpenRoom } from '../lib/api';
 import { coalescedTask } from '../lib/coalescedTask';
@@ -30,11 +29,6 @@ type RoomAction = 'create' | 'join' | 'rooms';
 
 export const HOME_APPEARANCE_KEY = 'homeAppearance';
 export const readHomeAppearance = (value: string | null): HomeAppearance => value === 'normal' ? 'normal' : 'simple';
-const ROOM_ACTIONS = [
-  { key: 'create', label: 'roomTitle', icon: 'add-circle-outline', tint: '#A2EFD4' },
-  { key: 'join', label: 'joinRoom', icon: 'log-in-outline', tint: '#AFE4FF' },
-  { key: 'rooms', label: 'publicRooms', icon: 'earth-outline', tint: '#D6C4FF' },
-] as const;
 const TABS: TabItem<Tab>[] = [
   { key: 'play', label: 'Oyna', icon: 'game-controller-outline', iconActive: 'game-controller' },
   { key: 'how', label: 'Nasıl Oynanır', icon: 'book-outline', iconActive: 'book' },
@@ -54,7 +48,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
   const tabs: TabItem<Tab>[] = TABS.map((tab) => ({ ...tab, label: tab.key === 'play' ? t('play') : tab.key === 'how' ? t('how') : t('profile') }));
   const [tab, setTab] = useState<Tab>('play');
   const [appearance, setAppearance] = useState<HomeAppearance | null>(null);
-  const [roomAction, setRoomAction] = useState<RoomAction | null>('rooms');
+  const [roomAction, setRoomAction] = useState<RoomAction | null>(null);
   const [savingAppearance, setSavingAppearance] = useState(false);
   const appearanceWrite = useRef(false);
   const simple = appearance === 'simple';
@@ -65,8 +59,8 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
   const [code, setCode] = useState('');
   const [openRooms, setOpenRooms] = useState<OpenRoom[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
-  const [mode, setMode] = useState<GameMode>('custom');
-  const [modeIndex, setModeIndex] = useState(3);
+  const [mode, setMode] = useState<GameMode>('quick');
+  const [modeIndex, setModeIndex] = useState(0);
   const { width: windowWidth } = useWindowDimensions();
   const [modeCarouselWidth, setModeCarouselWidth] = useState(0);
   const modeSlideWidth = modeCarouselWidth || Math.max(220, windowWidth - 72);
@@ -79,10 +73,9 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
   const modeCarouselRef = useRef<ScrollView>(null);
 
   const joinFormRef = useRef<View>(null);
-  const joinFormVisible = !simple || roomAction === 'join';
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !joinFormVisible || tab !== 'play' || appearance === null || !nameLoaded || nameRequired) return;
+    if (Platform.OS !== 'web' || simple || tab !== 'play' || appearance === null || !nameLoaded || nameRequired) return;
     const scroll = scrollRef.current?.getScrollableNode();
     const form = joinFormRef.current;
     if (!scroll || !form || !(scroll instanceof HTMLElement) || !(form instanceof HTMLElement)) return;
@@ -125,7 +118,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
       viewport?.removeEventListener('scroll', revealForm);
       window.removeEventListener('resize', revealForm);
     };
-  }, [appearance, joinFormVisible, nameLoaded, nameRequired, tab]);
+  }, [appearance, simple, nameLoaded, nameRequired, tab]);
 
   useEffect(() => {
     let active = true;
@@ -226,7 +219,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
     setSavingAppearance(true);
     try {
       await AsyncStorage.setItem(HOME_APPEARANCE_KEY, next);
-      if (next === 'simple') setRoomAction('rooms');
+      if (next === 'simple') setRoomAction(null);
       setAppearance(next);
     } catch {
       show(translate("Görünüm tercihi kaydedilemedi."), 'error');
@@ -256,378 +249,285 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
     ['custom', 'options', translate("Özel"), translate("Oyunları sen seç")],
   ] as const;
 
+  const createPanel = (
+    <View style={{gap:14}}>
+      <Card accent={simple ? undefined : colors.mint} style={{gap:14}}>
+        {!simple && <View style={s.cardHead}>
+          <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.mint, 0.14), borderColor: alpha(colors.mint, 0.4) }]}>
+            <Ionicons name="add-circle" size={22} color={colors.mint} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Title size={simple ? 18 : 20}>{t('roomTitle')}</Title>
+            <Muted>{t('roomDescription')}</Muted>
+          </View>
+        </View>}
+        {simple ? (
+          <View style={s.modeGrid}>
+            {modeOptions.map(([key, icon, label, description], index) => (
+              <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${description}`} aria-selected={mode === key}
+                onPress={() => { soundFx.click(); setMode(key); setModeIndex(index); }}
+                style={[s.compactMode, mode === key && s.compactModeSelected]}>
+                <Ionicons name={icon} size={16} color={mode === key ? colors.mint : colors.muted} />
+                <Text style={s.compactModeLabel}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : <>
+        <View style={{ position: 'relative', width: '100%' }}>
+        <ScrollView
+          ref={modeCarouselRef}
+          horizontal
+          nestedScrollEnabled
+          pagingEnabled
+          scrollEventThrottle={16}
+          showsHorizontalScrollIndicator={false}
+          style={{ width: '100%' }}
+          onLayout={(event) => setModeCarouselWidth(event.nativeEvent.layout.width)}
+          onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            const pageWidth = event.nativeEvent.layoutMeasurement.width || modeSlideWidth;
+            const nextIndex = Math.max(0, Math.min(3, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
+            setModeIndex((current) => current === nextIndex ? current : nextIndex);
+            const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
+            setMode((current) => current === modes[nextIndex] ? current : modes[nextIndex]);
+          }}
+          onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            const pageWidth = event.nativeEvent.layoutMeasurement.width || modeSlideWidth;
+            const nextIndex = Math.max(0, Math.min(3, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
+            setModeIndex(nextIndex);
+            const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
+            setMode(modes[nextIndex]);
+          }}
+        >
+          {modeOptions.map(([m, icon, label, sub], index) => {
+            const on = mode === m;
+            const accent = '#DBE5F5';
+            return (
+              <View key={m} style={{ width: modeSlideWidth, paddingHorizontal: 2 }}>
+                <Tap
+                  color={alpha(accent, 0.12)}
+                  accent={accent}
+                  scaleTo={0.98}
+                  onPress={() => { soundFx.click(); setMode(m); setModeIndex(index); }}
+                  style={[s.modeSlide, on && s.frostedModeSelected]}
+                >
+                  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <Image source={art.bg} blurRadius={Platform.OS === 'android' ? 6 : 12} resizeMode="cover" style={s.frostedModeBackdrop} accessible={false} />
+                    <LinearGradient colors={['rgba(17, 25, 44, 0.38)', 'rgba(8, 13, 27, 0.76)']} style={StyleSheet.absoluteFill} />
+                  </View>
+                  <View style={[s.modeIcon, { width: 54, height: 54, borderRadius: 27, backgroundColor: alpha(accent, 0.1) }, s.frostedModeIcon]}>
+                    <Ionicons name={icon} size={28} color={on ? accent : colors.muted} />
+                  </View>
+                  <Text display style={[s.modeLabel, { fontSize: 20 }, on && { color: colors.text }]}>{label}</Text>
+                  <Text style={[s.modeSub, { fontSize: 12 }, on && { color: accent }]}>{sub}</Text>
+                  {on && (
+                    <View style={[s.modeCheck, { backgroundColor: 'rgba(219, 229, 245, 0.14)' }, s.frostedModeIcon]}>
+                      <Ionicons name="checkmark" size={12} color={accent} />
+                    </View>
+                  )}
+                  <Text style={{ color: "#B5C3D8", fontSize: 11, marginTop: 8 }}>{translate("Yana kaydırarak modları keşfet")}</Text>
+                </Tap>
+              </View>
+            );
+          })}
+        </ScrollView>
+        {modeIndex > 0 && (
+          <Tap
+            onPress={() => {
+              const nextIndex = modeIndex - 1;
+              const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
+              setModeIndex(nextIndex);
+              setMode(modes[nextIndex]);
+              modeCarouselRef.current?.scrollTo({ x: nextIndex * modeSlideWidth, animated: true });
+            }}
+            style={{ position: 'absolute', left: 12, top: '50%', marginTop: -15, width: 26, height: 30, borderRadius: 15, backgroundColor: 'rgba(10,16,32,0.34)', alignItems: 'center', justifyContent: 'center', zIndex: 5, opacity: 0.72 }}
+          >
+            <Ionicons name="chevron-back" size={18} color="rgba(255,255,255,0.78)" />
+          </Tap>
+        )}
+        {modeIndex < 3 && (
+          <Tap
+            onPress={() => {
+              const nextIndex = modeIndex + 1;
+              const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
+              setModeIndex(nextIndex);
+              setMode(modes[nextIndex]);
+              modeCarouselRef.current?.scrollTo({ x: nextIndex * modeSlideWidth, animated: true });
+            }}
+            style={{ position: 'absolute', right: 12, top: '50%', marginTop: -15, width: 26, height: 30, borderRadius: 15, backgroundColor: 'rgba(10,16,32,0.34)', alignItems: 'center', justifyContent: 'center', zIndex: 5, opacity: 0.72 }}
+          >
+            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.78)" />
+          </Tap>
+        )}
+        </View>
+        <View style={s.modeDots}>
+          {(['quick', 'standard', 'long', 'custom'] as GameMode[]).map((m, i) => (
+            <Tap
+              key={m}
+              onPress={() => {
+                const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
+                setMode(modes[i]);
+                setModeIndex(i);
+                // Kartı noktalardan seçmek için carousel konumunu aynı indekse kaydır.
+                modeCarouselRef.current?.scrollTo({ x: i * modeSlideWidth, animated: true });
+              }}
+              style={[s.modeDot, modeIndex === i && s.modeDotActive]}
+            >
+              <View style={[s.modeDotInner, modeIndex === i && s.modeDotInnerActive]} />
+            </Tap>
+          ))}
+        </View>
+        </>}
+        {simple&&<Muted>{modeOptions[modeIndex][3]}</Muted>}
+        <Btn size={simple ? "md" : "lg"} title={t('roomCreate')} tone="success" icon="rocket" loading={busy === 'create'} onPress={() => run('create')} />
+      </Card>
+    </View>
+  );
+  const joinPanel = (
+    <View style={{gap:14}}>
+      <Card accent={simple ? undefined : colors.cyan} style={{gap:14}}>
+        {!simple && <View style={s.cardHead}>
+          <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.cyan, 0.14), borderColor: alpha(colors.cyan, 0.4) }]}>
+            <Ionicons name="enter" size={22} color={colors.cyan} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Title size={simple ? 18 : 20}>{t('joinRoom')}</Title>
+            <Muted>{t('joinDescription')}</Muted>
+          </View>
+        </View>}
+        <View ref={joinFormRef} style={s.joinForm}>
+          <Input
+            center
+            value={code}
+            onChangeText={(t) => setCode(t.toUpperCase())}
+            placeholder={t('roomCode')}
+            autoCapitalize="characters"
+            maxLength={5}
+            style={[s.codeInput, simple && s.compactCodeInput]}
+          />
+          <Btn size={simple ? "md" : "lg"} title={t('roomJoin')} tone="primary" icon="log-in" loading={busy === 'join'} onPress={() => run('join')} />
+        </View>
+      </Card>
+    </View>
+  );
+  const roomsPanel = (
+    <View style={{gap:14}}>
+      <Card accent={simple ? undefined : colors.mint} style={{gap:14}}>
+        {!simple && <View style={s.cardHead}>
+          <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.mint, 0.14), borderColor: alpha(colors.mint, 0.4) }]}>
+            <Ionicons name="earth" size={22} color={colors.mint} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Title size={simple ? 18 : 20}>{t('publicRooms')}</Title>
+            <Muted>{t('publicDescription')}</Muted>
+          </View>
+          <View style={{ minWidth: 28, height: 28, borderRadius: 14, backgroundColor: alpha(colors.mint, 0.14), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
+            <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 12 }}>{openRooms.length}</Text>
+          </View>
+        </View>}
+        {roomsLoading ? (
+          <View style={{ paddingVertical: 14, alignItems: 'center' }}>
+            <Muted>{t('roomsLoading')}</Muted>
+          </View>
+        ) : openRooms.length === 0 ? (
+          <View style={{ paddingVertical: 12, alignItems: 'center', gap: 5 }}>
+            <Ionicons name="game-controller-outline" size={28} color={colors.muted} />
+            <Text style={{ color: colors.textSoft, fontWeight: '600' }}>{t('noRooms')}</Text>
+            <Muted>{t('noRoomsHint')}</Muted>
+          </View>
+        ) : openRooms.map((room) => {
+          const waiting = room.phase === 'lobby';
+          const full = room.player_count >= 12;
+          const modeLabel: Record<string, string> = { quick: translate("Hızlı"), standard: translate("Standart"), long: translate("Epik"), custom: translate("Özel") };
+          return (
+            <View key={room.code} style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.inset, padding: 12, gap: 10 }}>
+              <View style={[s.publicRoomHeader, simple && s.compactPublicRoomHeader]}>
+                {!simple && <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: alpha(waiting ? colors.mint : colors.violet, 0.14), alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={waiting ? 'people' : 'game-controller'} size={20} color={waiting ? colors.mint : colors.violet} />
+                </View>}
+                <View style={[{ gap: 3 }, !simple && { flex: 1 }]}>
+                  <Text display style={{ fontSize: 15, color: colors.text, fontWeight: '700' }}>{room.host_nickname}{translate("'ın Odası")}</Text>
+                  <Muted>{modeLabel[room.mode] ?? room.mode} {translate('mod')} · {room.player_count}/12 {translate('oyuncu')} · {room.game_language === 'en' ? 'English' : 'Türkçe'}</Muted>
+                </View>
+                <Chip label={waiting ? translate("Bekliyor") : translate("Devam ediyor")} color={waiting ? colors.mint : colors.violet} size="sm" />
+              </View>
+              <Btn
+                title={waiting && !full ? translate("Katıl") : full && waiting ? translate("Oda dolu") : translate("Oyun başladı")}
+                icon={waiting && !full ? 'log-in' : undefined}
+                tone={waiting && !full ? 'success' : 'ghost'}
+                size="md"
+                disabled={!waiting || full || busy === 'join'}
+                loading={busy === 'join' && code === room.code}
+                onPress={() => { setCode(room.code); void run('join', room.code); }}
+              />
+            </View>
+          );
+        })}
+      </Card>
+    </View>
+  );
+
   return (
     <Screen>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* ================= ÜST BAR ================= */}
         <View style={s.topBar}>
-          <Avatar source={avatarFor(displayName, avatarId)} size={52} ring={colors.cyan} />
-          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <View style={s.nameRow}>
-              <Text numberOfLines={1} display style={s.topName}>{displayName}</Text>
-              <Chip label={`LVL ${lvl.level}`} color={colors.gold} size="sm" icon="flash" />
-            </View>
-            <ProgressBar pct={lvl.progress} colors={gradients.gold} height={8} />
+          <Avatar source={avatarFor(displayName, avatarId)} size={40} ring={colors.mint} glow={false} />
+          <View style={{flex:1,minWidth:0}}>
+            <Text numberOfLines={1} display style={s.topName}>{displayName}</Text>
           </View>
-          <View style={s.topActions}>
-            <Tap
-              accessibilityRole="button"
+          {(!simple || tab !== 'play') && <View style={s.topActions}>
+            <Tap accessibilityRole="button"
               accessibilityLabel={simple ? translate("Detaylı görünüme geç") : translate("Normal görünüme geç")}
               disabled={savingAppearance}
               onPress={() => { void changeAppearance(simple ? 'normal' : 'simple'); }}
-              style={[s.appearanceShortcut, simple && s.appearanceShortcutActive, savingAppearance && { opacity: 0.5 }]}
-            >
-              <Ionicons name={simple ? 'albums-outline' : 'apps-outline'} size={16} color={colors.cyan} />
+              style={s.appearanceShortcut}>
               <Text style={s.appearanceShortcutLabel}>{simple ? translate("Detaylı") : translate("Normal")}</Text>
             </Tap>
-            <IconBtn
-              icon={sound ? 'volume-high' : 'volume-mute'}
-              onPress={() => toggleSound(!sound)}
-              active={sound}
-            />
-          </View>
+            <IconBtn icon={sound ? 'volume-high' : 'volume-mute'} onPress={() => toggleSound(!sound)} active={sound} />
+          </View>}
+          {simple && tab === 'play' && <IconBtn icon="settings-outline" accessibilityLabel={translate("Profil ve ayarlar")} onPress={()=>setTab('profile')} />}
         </View>
 
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={s.scroll}
+          contentContainerStyle={[s.scroll,simple && tab === 'play' && s.welcomeScroll]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {tab === 'play' && (
-            <>
-              {/* ================= HERO ================= */}
-              <Reveal>
-                <View style={s.hero}>
-                  <LinearGradient colors={['#0F2A52', '#0A1830', '#160F38']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                  <Float amount={6} duration={2600} style={s.heroImgWrap}>
-                    <Image source={art.fox} style={s.heroImg} resizeMode="cover" />
-                  </Float>
-                  <LinearGradient
-                    colors={['#0A1830', '#0A1830', 'rgba(10,24,48,0)']}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={s.heroFade}
-                    pointerEvents="none"
-                  />
-                  <View style={s.heroText}>
-                    <Eyebrow live color={colors.mint} dot={colors.mint}>{t('gameArena')}</Eyebrow>
-                    <Title size={31} style={{ marginTop: 8 }}>{translate(GAME_TITLE)}</Title>
-                    <Muted style={{ marginTop: 6, maxWidth: 190 }}>
-                      {t('heroDescription')}
-                    </Muted>
-                    <View style={s.heroChips}>
-                      <Chip icon="people" label={t('teams')} color={colors.cyan} size="sm" />
-                      <Chip icon="time" label={translate("5-20 dk")} color={colors.magenta} size="sm" />
-                    </View>
-                  </View>
-                </View>
-              </Reveal>
-
-              {/* ================= TAKMA AD ================= */}
-              {!simple && <Reveal delay={80}>
-                <Card style={{ gap: 12 }}>
-                  <Eyebrow icon="person-circle" color={colors.muted}>{t('nickname')}</Eyebrow>
-                  <Input
-                    icon="happy"
-                    value={nick}
-                    onChangeText={setNick}
-                    onBlur={() => {
-                      if (Platform.OS !== 'web') return;
-                      setTimeout(() => {
-                        if (typeof document !== 'undefined' && document.activeElement === document.body) {
-                          scrollRef.current?.scrollTo({ y: 0, animated: false });
-                        }
-                      }, 420);
-                    }}
-                    placeholder={translate("örn. Çorap Avcısı")}
-                    maxLength={20}
-                  />
-                </Card>
-              </Reveal>}
-
-              <View style={simple && s.dock}>
-                {simple && (
-                  <SwipeTabGroup axis="vertical" style={s.rail} testID="simple-room-rail" onSwipe={index => {
-                    const action = ROOM_ACTIONS[index];
-                    if (action && action.key !== roomAction) {
-                      soundFx.click();
-                      setRoomAction(action.key);
-                    }
-                  }}>
-                    {(recordLayout, preview) => <>
-                    <View pointerEvents="none" style={s.railGlass}>
-                      <BlurView intensity={26} tint="dark" style={StyleSheet.absoluteFill} />
-                      <LinearGradient
-                        colors={['rgba(174, 198, 234, 0.17)', 'rgba(69, 96, 142, 0.06)', 'rgba(9, 16, 33, 0.26)']}
-                        locations={[0, 0.43, 1]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                    </View>
-                    {preview && <RailLens top={preview.top} height={preview.height} />}
-                    {ROOM_ACTIONS.map(({ key, icon, label, tint }, index) => {
-                      const selected = roomAction === key;
-                      const iconColor = preview ? swipeTabTint(colors.textSoft, tint, preview.position, index) : selected ? tint : colors.textSoft;
-                      return (
-                        <Pressable
-                          key={key}
-                          accessibilityRole="button"
-                          accessibilityLabel={t(label)}
-                          aria-expanded={selected}
-                          onLayout={event => recordLayout(index, event)}
-                          onPress={() => {
-                            soundFx.click();
-                            setRoomAction(current => current === key ? null : key);
-                          }}
-                          style={[s.railTab, selected && s.railTabSelected]}
-                        >
-                          {({ pressed }) => {
-                            const focus = preview?.position ?? (pressed ? index : null);
-                            return <>
-                              {selected && !preview && <RailLens />}
-                              <Ionicons
-                                name={icon}
-                                size={20}
-                                color={pressed && !preview ? tint : iconColor}
-                                style={{ transform: [{ scale: swipeTabIconScale(focus, index) }] }}
-                              />
-                              <Text style={[s.railLabel, { color: iconColor }]}>{t(label)}</Text>
-                            </>;
-                          }}
-                        </Pressable>
-                      );
-                    })}
-                    </>}
-                  </SwipeTabGroup>
-                )}
-                <View style={simple ? s.dockContent : s.normalContent}>
-                  {simple && roomAction === null && (
-                    <View style={s.dockIdle} accessible={false} importantForAccessibility="no-hide-descendants">
-                      <View style={[s.dockOrbit, s.dockOrbitOuter]} />
-                      <View style={s.dockOrbit} />
-                      <Ionicons name="game-controller-outline" size={40} color="#A4B7D8" />
-                    </View>
-                  )}
-              {/* ================= ODA KUR ================= */}
-              {(!simple || roomAction === 'create') && <HomeRoomPanel simple={simple} delay={160}>
-                <Card accent={simple ? undefined : colors.mint} style={[{ gap: 14 }, simple && s.dockPanel]}>
-                  <View style={[s.cardHead, simple && s.compactCardHead]}>
-                    <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.mint, 0.14), borderColor: alpha(colors.mint, 0.4) }]}>
-                      <Ionicons name="add-circle" size={22} color={colors.mint} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Title size={simple ? 18 : 20}>{t('roomTitle')}</Title>
-                      <Muted>{t('roomDescription')}</Muted>
-                    </View>
-                  </View>
-                  {simple ? (
-                    <View style={s.modeGrid}>
-                      {modeOptions.map(([key, icon, label, description], index) => (
-                        <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${description}`} aria-selected={mode === key}
-                          onPress={() => { soundFx.click(); setMode(key); setModeIndex(index); }}
-                          style={[s.compactMode, mode === key && s.compactModeSelected]}>
-                          <Ionicons name={icon} size={16} color={mode === key ? ROOM_ACTIONS[0].tint : colors.muted} />
-                          <Text style={s.compactModeLabel}>{label}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : <>
-                  <View style={{ position: 'relative', width: '100%' }}>
-                  <ScrollView
-                    ref={modeCarouselRef}
-                    horizontal
-                    nestedScrollEnabled
-                    pagingEnabled
-                    scrollEventThrottle={16}
-                    showsHorizontalScrollIndicator={false}
-                    style={{ width: '100%' }}
-                    onLayout={(event) => setModeCarouselWidth(event.nativeEvent.layout.width)}
-                    onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                      const pageWidth = event.nativeEvent.layoutMeasurement.width || modeSlideWidth;
-                      const nextIndex = Math.max(0, Math.min(3, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
-                      setModeIndex((current) => current === nextIndex ? current : nextIndex);
-                      const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
-                      setMode((current) => current === modes[nextIndex] ? current : modes[nextIndex]);
-                    }}
-                    onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                      const pageWidth = event.nativeEvent.layoutMeasurement.width || modeSlideWidth;
-                      const nextIndex = Math.max(0, Math.min(3, Math.round(event.nativeEvent.contentOffset.x / pageWidth)));
-                      setModeIndex(nextIndex);
-                      const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
-                      setMode(modes[nextIndex]);
-                    }}
-                  >
-                    {modeOptions.map(([m, icon, label, sub], index) => {
-                      const on = mode === m;
-                      const accent = '#DBE5F5';
-                      return (
-                        <View key={m} style={{ width: modeSlideWidth, paddingHorizontal: 2 }}>
-                          <Tap
-                            color={alpha(accent, 0.12)}
-                            accent={accent}
-                            scaleTo={0.98}
-                            onPress={() => { soundFx.click(); setMode(m); setModeIndex(index); }}
-                            style={[s.modeSlide, on && s.frostedModeSelected]}
-                          >
-                            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                              <Image source={art.bg} blurRadius={Platform.OS === 'android' ? 6 : 12} resizeMode="cover" style={s.frostedModeBackdrop} accessible={false} />
-                              <LinearGradient colors={['rgba(17, 25, 44, 0.38)', 'rgba(8, 13, 27, 0.76)']} style={StyleSheet.absoluteFill} />
-                            </View>
-                            <View style={[s.modeIcon, { width: 54, height: 54, borderRadius: 27, backgroundColor: alpha(accent, 0.1) }, s.frostedModeIcon]}>
-                              <Ionicons name={icon} size={28} color={on ? accent : colors.muted} />
-                            </View>
-                            <Text display style={[s.modeLabel, { fontSize: 20 }, on && { color: colors.text }]}>{label}</Text>
-                            <Text style={[s.modeSub, { fontSize: 12 }, on && { color: accent }]}>{sub}</Text>
-                            {on && (
-                              <View style={[s.modeCheck, { backgroundColor: 'rgba(219, 229, 245, 0.14)' }, s.frostedModeIcon]}>
-                                <Ionicons name="checkmark" size={12} color={accent} />
-                              </View>
-                            )}
-                            <Text style={{ color: "#B5C3D8", fontSize: 11, marginTop: 8 }}>{translate("Yana kaydırarak modları keşfet")}</Text>
-                          </Tap>
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
-                  {modeIndex > 0 && (
-                    <Tap
-                      onPress={() => {
-                        const nextIndex = modeIndex - 1;
-                        const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
-                        setModeIndex(nextIndex);
-                        setMode(modes[nextIndex]);
-                        modeCarouselRef.current?.scrollTo({ x: nextIndex * modeSlideWidth, animated: true });
-                      }}
-                      style={{ position: 'absolute', left: 12, top: '50%', marginTop: -15, width: 26, height: 30, borderRadius: 15, backgroundColor: 'rgba(10,16,32,0.34)', alignItems: 'center', justifyContent: 'center', zIndex: 5, opacity: 0.72 }}
-                    >
-                      <Ionicons name="chevron-back" size={18} color="rgba(255,255,255,0.78)" />
-                    </Tap>
-                  )}
-                  {modeIndex < 3 && (
-                    <Tap
-                      onPress={() => {
-                        const nextIndex = modeIndex + 1;
-                        const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
-                        setModeIndex(nextIndex);
-                        setMode(modes[nextIndex]);
-                        modeCarouselRef.current?.scrollTo({ x: nextIndex * modeSlideWidth, animated: true });
-                      }}
-                      style={{ position: 'absolute', right: 12, top: '50%', marginTop: -15, width: 26, height: 30, borderRadius: 15, backgroundColor: 'rgba(10,16,32,0.34)', alignItems: 'center', justifyContent: 'center', zIndex: 5, opacity: 0.72 }}
-                    >
-                      <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.78)" />
-                    </Tap>
-                  )}
-                  </View>
-                  <View style={s.modeDots}>
-                    {(['quick', 'standard', 'long', 'custom'] as GameMode[]).map((m, i) => (
-                      <Tap
-                        key={m}
-                        onPress={() => {
-                          const modes: GameMode[] = ['quick', 'standard', 'long', 'custom'];
-                          setMode(modes[i]);
-                          setModeIndex(i);
-                          // Kartı noktalardan seçmek için carousel konumunu aynı indekse kaydır.
-                          modeCarouselRef.current?.scrollTo({ x: i * modeSlideWidth, animated: true });
-                        }}
-                        style={[s.modeDot, modeIndex === i && s.modeDotActive]}
-                      >
-                        <View style={[s.modeDotInner, modeIndex === i && s.modeDotInnerActive]} />
-                      </Tap>
-                    ))}
-                  </View>
-                  </>}
-                  <Btn size={simple ? "md" : "lg"} title={t('roomCreate')} tone="success" icon="rocket" loading={busy === 'create'} onPress={() => run('create')} />
-                </Card>
-              </HomeRoomPanel>}
-
-              {/* ================= ODAYA KATIL ================= */}
-              {joinFormVisible && <HomeRoomPanel simple={simple} delay={240}>
-                <Card accent={simple ? undefined : colors.cyan} style={[{ gap: 14 }, simple && s.dockPanel]}>
-                  <View style={[s.cardHead, simple && s.compactCardHead]}>
-                    <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.cyan, 0.14), borderColor: alpha(colors.cyan, 0.4) }]}>
-                      <Ionicons name="enter" size={22} color={colors.cyan} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Title size={simple ? 18 : 20}>{t('joinRoom')}</Title>
-                      <Muted>{t('joinDescription')}</Muted>
-                    </View>
-                  </View>
-                  <View ref={joinFormRef} style={s.joinForm}>
-                    <Input
-                      center
-                      value={code}
-                      onChangeText={(t) => setCode(t.toUpperCase())}
-                      placeholder={t('roomCode')}
-                      autoCapitalize="characters"
-                      maxLength={5}
-                      style={[s.codeInput, simple && s.compactCodeInput]}
-                    />
-                    <Btn size={simple ? "md" : "lg"} title={t('roomJoin')} tone="primary" icon="log-in" loading={busy === 'join'} onPress={() => run('join')} />
-                  </View>
-                </Card>
-              </HomeRoomPanel>}
-
-              {/* ================= AÇIK ODALAR ================= */}
-              {(!simple || roomAction === 'rooms') && <HomeRoomPanel simple={simple} delay={280}>
-                <Card accent={simple ? undefined : colors.mint} style={[{ gap: 14 }, simple && s.dockPanel]}>
-                  <View style={[s.cardHead, simple && s.compactCardHead]}>
-                    <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.mint, 0.14), borderColor: alpha(colors.mint, 0.4) }]}>
-                      <Ionicons name="earth" size={22} color={colors.mint} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Title size={simple ? 18 : 20}>{t('publicRooms')}</Title>
-                      <Muted>{t('publicDescription')}</Muted>
-                    </View>
-                    <View style={{ minWidth: 28, height: 28, borderRadius: 14, backgroundColor: alpha(colors.mint, 0.14), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
-                      <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 12 }}>{openRooms.length}</Text>
-                    </View>
-                  </View>
-                  {roomsLoading ? (
-                    <View style={{ paddingVertical: 14, alignItems: 'center' }}>
-                      <Muted>{t('roomsLoading')}</Muted>
-                    </View>
-                  ) : openRooms.length === 0 ? (
-                    <View style={{ paddingVertical: 12, alignItems: 'center', gap: 5 }}>
-                      <Ionicons name="game-controller-outline" size={28} color={colors.muted} />
-                      <Text style={{ color: colors.textSoft, fontWeight: '600' }}>{t('noRooms')}</Text>
-                      <Muted>{t('noRoomsHint')}</Muted>
-                    </View>
-                  ) : openRooms.map((room) => {
-                    const waiting = room.phase === 'lobby';
-                    const full = room.player_count >= 12;
-                    const modeLabel: Record<string, string> = { quick: translate("Hızlı"), standard: translate("Standart"), long: translate("Epik"), custom: translate("Özel") };
-                    return (
-                      <View key={room.code} style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.inset, padding: 12, gap: 10 }}>
-                        <View style={[s.publicRoomHeader, simple && s.compactPublicRoomHeader]}>
-                          {!simple && <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: alpha(waiting ? colors.mint : colors.violet, 0.14), alignItems: 'center', justifyContent: 'center' }}>
-                            <Ionicons name={waiting ? 'people' : 'game-controller'} size={20} color={waiting ? colors.mint : colors.violet} />
-                          </View>}
-                          <View style={[{ gap: 3 }, !simple && { flex: 1 }]}>
-                            <Text display style={{ fontSize: 15, color: colors.text, fontWeight: '700' }}>{room.host_nickname}{translate("'ın Odası")}</Text>
-                            <Muted>{modeLabel[room.mode] ?? room.mode} {translate('mod')} · {room.player_count}/12 {translate('oyuncu')} · {room.game_language === 'en' ? 'English' : 'Türkçe'}</Muted>
-                          </View>
-                          <Chip label={waiting ? translate("Bekliyor") : translate("Devam ediyor")} color={waiting ? colors.mint : colors.violet} size="sm" />
-                        </View>
-                        <Btn
-                          title={waiting && !full ? translate("Katıl") : full && waiting ? translate("Oda dolu") : translate("Oyun başladı")}
-                          icon={waiting && !full ? 'log-in' : undefined}
-                          tone={waiting && !full ? 'success' : 'ghost'}
-                          size="md"
-                          disabled={!waiting || full || busy === 'join'}
-                          loading={busy === 'join' && code === room.code}
-                          onPress={() => { setCode(room.code); void run('join', room.code); }}
-                        />
-                      </View>
-                    );
-                  })}
-                </Card>
-              </HomeRoomPanel>}
-                </View>
+          {tab === 'play' && (simple ? (
+            <View style={s.welcome}>
+              <View style={s.welcomeIntro}>
+                <Title size={34} style={{textAlign:'center'}}>{translate(GAME_TITLE)}</Title>
+                <Muted style={s.welcomeDescription}>{translate("Birlikte çöz. Parçaları topla.\nEn komik yaratığı siz yapın.")}</Muted>
               </View>
-            </>
-          )}
+              <View style={s.welcomeCharacters} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Image source={art.fox} style={[s.welcomeCharacter,s.welcomeFox]} resizeMode="cover" />
+                <Image source={art.raccoon} style={[s.welcomeCharacter,s.welcomeRaccoon]} resizeMode="cover" />
+              </View>
+              <View style={s.welcomeActions}>
+                <Btn title={translate("Arkadaşlarınla oda kur")} tone="success" onPress={()=>setRoomAction('create')} />
+                <Btn title={translate("Oda koduyla katıl")} tone="ghost" onPress={()=>setRoomAction('join')} />
+                <Pressable accessibilityRole="button" onPress={()=>setRoomAction('rooms')} style={s.publicRoomsLink}>
+                  <Text style={s.publicRoomsLinkText}>{translate("Açık odaları gör")}</Text>
+                  <Ionicons name="arrow-forward" size={17} color={colors.mint} />
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View style={s.normalContent}>
+              <View style={s.welcomeIntro}>
+                <Title size={31}>{translate(GAME_TITLE)}</Title>
+                <Muted>{translate("Birlikte çöz. Parçaları topla.\nEn komik yaratığı siz yapın.")}</Muted>
+              </View>
+              <Card style={{gap:12}}>
+                <Eyebrow icon="person-circle" color={colors.muted}>{t('nickname')}</Eyebrow>
+                <Input icon="happy" value={nick} onChangeText={setNick} placeholder={translate("örn. Çorap Avcısı")} maxLength={20} />
+              </Card>
+              {createPanel}
+              {joinPanel}
+              {roomsPanel}
+            </View>
+          ))}
 
           {tab === 'how' && (
             <>
@@ -748,7 +648,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
                         </Pressable>
                       ))}
                     </View>
-                    <Muted>{appearance === 'simple' ? translate("Oda panellerini sağdaki sekmelerden aç.") : translate("Oda panellerini ana ekranda alt alta göster.")}</Muted>
+                    <Muted>{appearance === 'simple' ? translate("Oda kurma ve katılma seçeneklerini gerektiğinde aç.") : translate("Oda panellerini ana ekranda alt alta göster.")}</Muted>
                   </View>
                   <View style={s.settingRow}>
                     <View style={[s.cardIcon, { backgroundColor: alpha(colors.violet, 0.14), borderColor: alpha(colors.violet, 0.4) }]}>
@@ -780,58 +680,16 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
         }
         setTab(k);
       }} />
+      <Sheet visible={simple && tab === 'play' && roomAction !== null} onClose={()=>setRoomAction(null)}>
+        <View style={s.actionHeading}>
+          <Title size={23}>{roomAction === 'create' ? t('roomTitle') : roomAction === 'join' ? t('joinRoom') : t('publicRooms')}</Title>
+          <IconBtn icon="close" accessibilityLabel={translate("Kapat")} onPress={()=>setRoomAction(null)} />
+        </View>
+        {roomAction === 'create' ? createPanel : roomAction === 'join' ? joinPanel : roomsPanel}
+      </Sheet>
       {toast}
     </Screen>
   );
-}
-
-function RailLens({ top, height }: { top?: number; height?: number }) {
-  const moving = top !== undefined;
-  return (
-    <View
-      pointerEvents="none"
-      testID={moving ? 'room-tab-highlight' : undefined}
-      style={[s.railLens, moving && { left: -4, right: 4, top, bottom: undefined, height }]}
-    >
-      <LinearGradient
-        colors={['rgba(191, 216, 249, 0.27)', 'rgba(124, 149, 188, 0.08)']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
-  );
-}
-
-function HomeRoomPanel({ simple, delay, children }: { simple: boolean; delay: number; children: React.ReactNode }) {
-  return simple ? <DockPanel>{children}</DockPanel> : <Reveal delay={delay}>{children}</Reveal>;
-}
-
-function DockPanel({ children }: { children: React.ReactNode }) {
-  const [progress] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    let active = true;
-    const animate = (reduced: boolean) => {
-      if (!active) return;
-      if (reduced) progress.setValue(1);
-      else Animated.timing(progress, {
-        toValue: 1,
-        duration: 235,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    };
-    void AccessibilityInfo.isReduceMotionEnabled().then(animate, () => animate(true));
-    return () => { active = false; progress.stopAnimation(); };
-  }, [progress]);
-
-  return <Animated.View style={{
-    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }),
-    transform: [
-      { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
-      { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] }) },
-    ],
-  }}>{children}</Animated.View>;
 }
 
 function StatTile({ icon, color, value, label }: { icon: IconName; color: string; value: number | string; label: string }) {
@@ -856,7 +714,19 @@ const s = StyleSheet.create({
   appearanceShortcutLabel: { color: colors.text, fontSize: 12, fontWeight: '800' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topName: { color: colors.text, fontSize: 18, fontWeight: '800', flexShrink: 1 },
-  scroll: { gap: 16, paddingBottom: 130, paddingTop: 4 },
+  scroll: { gap: 16, paddingBottom: 110, paddingTop: 4 },
+  welcomeScroll: { flexGrow: 1 },
+  welcome: { flexGrow: 1, justifyContent: 'center', gap: 24, paddingVertical: 22 },
+  welcomeIntro: { gap: 12 },
+  welcomeDescription: { textAlign: 'center', lineHeight: 24 },
+  welcomeCharacters: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 8 },
+  welcomeCharacter: { width: 116, height: 138, borderRadius: 30, borderWidth: 4, borderColor: colors.bg },
+  welcomeFox: { transform: [{rotate:'-7deg'}] },
+  welcomeRaccoon: { marginLeft: -10, transform: [{rotate:'7deg'}] },
+  welcomeActions: { gap: 12 },
+  publicRoomsLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44 },
+  publicRoomsLinkText: { color: colors.mint, fontSize: 14 },
+  actionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
 
   normalContent: { gap: 16 },
   dock: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 11 },

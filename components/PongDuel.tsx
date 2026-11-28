@@ -16,7 +16,7 @@ type State = PongFrameState & {
  modeVotes?:Record<string,string>;
  savesA?:number; savesB?:number; goalsByPlayer?:Record<string,number>;
 };
-type Props = {ctx:Ctx;mg:Minigame;live:boolean;onControlHoldChange?:(holding:boolean)=>void};
+type Props = {ctx:Ctx;mg:Minigame;live:boolean;setupOnly?:boolean;onControlHoldChange?:(holding:boolean)=>void};
 const emojiList=['👏','🔥','😂','😱','❤️'];
 const dirs=[-1,1];
 const pongServerUrl=process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim();
@@ -25,7 +25,7 @@ export const PongDuel=memo(function PongDuel(props:Props){
  return <PongMatch key={props.mg.id} {...props}/>;
 });
 
-function PongMatch({ctx,mg,live,onControlHoldChange}:Props){
+function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  useLanguage();
  const en=getLanguage()==='en';
  const loc=useCallback((tr:string,english:string)=>en?english:tr,[en]);
@@ -361,15 +361,29 @@ function PongMatch({ctx,mg,live,onControlHoldChange}:Props){
  const goals=Object.entries(state?.goalsByPlayer??{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
  const high=goals[0]?.[1]??0;
  const top=goals.filter(([,n])=>n===high);
+ const modeChooser = needsModeChoice&&<View style={styles.choice}>
+    <Title size={17}>{loc('Takımın kaç kişi oynasın?','How many players on your team?')}</Title>
+    <Muted>{loc('İkiniz de 1 kişi seçerseniz tek oyuncu kontrol eder. Seçim tamamlanmazsa kurucu mevcut iki kişilik düzenle başlatabilir.','If both choose 1 player, one player controls the paddle. Otherwise the host can start with the current two-player setup.')}</Muted>
+    <View style={styles.controls}>
+     <Tap onPress={()=>void chooseMode('solo')} disabled={choiceBusy} style={styles.control}><Text style={styles.controlText}>{loc('1 KİŞİ','1 PLAYER')}</Text></Tap>
+     <Tap onPress={()=>void chooseMode('duo')} disabled={choiceBusy} style={styles.control}><Text style={styles.controlText}>{loc('2 KİŞİ','2 PLAYERS')}</Text></Tap>
+    </View>
+    <Muted>{loc('Senin seçimin:','Your choice:')} {state?.modeVotes?.[me.id]==='solo'?loc('1 kişi','1 player'):state?.modeVotes?.[me.id]==='duo'?loc('2 kişi','2 players'):loc('Henüz yok','Not chosen yet')}</Muted>
+   </View>;
+ if(setupOnly)return <View>{modeChooser}{controlError&&<Muted style={styles.error}>{controlError}</Muted>}</View>;
  return <View style={styles.wrapper}>
   <Card accent={colors.cyan} style={[styles.gameCard,area.active&&{padding:8,gap:5}]}>
-   <View style={styles.matchHeading}>
+   {!area.active&&<View style={styles.matchHeading}>
     <Eyebrow color={colors.cyan}>{loc('PONG DÜELLOSU','PONG DUEL')}</Eyebrow>
     {live&&mg.starts_at&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
-   </View>
+   </View>}
+   {mySide&&live&&<View style={{padding:12,backgroundColor:colors.bg2,borderRadius:14,gap:4}}>
+    <Text style={{color:mySide==='A'?colors.teamA:colors.teamB,fontWeight:'700',fontSize:16}}>{mySide==='A'?loc('← Soldaki çubuk sende','← You control the left paddle'):loc('Sağdaki çubuk sende →','You control the right paddle →')}</Text>
+    <Muted>{solo?loc('İki yönü de sen yönetiyorsun.','You control both directions.'):directions[0]===-1?loc('Yukarı yönünü sen yönetiyorsun.','You control the up direction.'):loc('Aşağı yönünü sen yönetiyorsun.','You control the down direction.')}</Muted>
+   </View>}
    <View style={styles.score}>
     {(['A','B'] as const).map(side=>{
-     const color=side==='A'?colors.cyan:colors.gold;
+     const color=side==='A'?colors.teamA:colors.teamB;
      const isMine=live&&mySide===side;
      return <React.Fragment key={side}>
       {side==='B'&&<Title size={32}>{scoreA??0} : {scoreB??0}</Title>}
@@ -389,15 +403,7 @@ function PongMatch({ctx,mg,live,onControlHoldChange}:Props){
      </React.Fragment>;
     })}
    </View>
-   {needsModeChoice&&<View style={styles.choice}>
-    <Title size={17}>{loc('Takımın kaç kişi oynasın?','How many players on your team?')}</Title>
-    <Muted>{loc('İkiniz de 1 kişi seçerseniz tek oyuncu kontrol eder. Seçim tamamlanmazsa kurucu mevcut iki kişilik düzenle başlatabilir.','If both choose 1 player, one player controls the paddle. Otherwise the host can start with the current two-player setup.')}</Muted>
-    <View style={styles.controls}>
-     <Tap onPress={()=>void chooseMode('solo')} disabled={choiceBusy} style={styles.control}><Text style={styles.controlText}>{loc('1 KİŞİ','1 PLAYER')}</Text></Tap>
-     <Tap onPress={()=>void chooseMode('duo')} disabled={choiceBusy} style={styles.control}><Text style={styles.controlText}>{loc('2 KİŞİ','2 PLAYERS')}</Text></Tap>
-    </View>
-    <Muted>{loc('Senin seçimin:','Your choice:')} {state?.modeVotes?.[me.id]==='solo'?loc('1 kişi','1 player'):state?.modeVotes?.[me.id]==='duo'?loc('2 kişi','2 players'):loc('Henüz yok','Not chosen yet')}</Muted>
-   </View>}
+   {modeChooser}
    {dedicated&&!socketReady&&!serverFinished&&<Muted>{loc('Oyun sunucusuna bağlanılıyor…','Connecting to the game server…')}</Muted>}
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
    {mg.starts_at && state ? (
@@ -446,10 +452,10 @@ function PongMatch({ctx,mg,live,onControlHoldChange}:Props){
     <Text style={styles.starText}>{(state.savesA??0)===(state.savesB??0)?loc('Takımlar eşit savunma yaptı.','Both teams defended equally.'):(state.savesA??0)>(state.savesB??0)?loc('Takım A: ','Team A: ')+playerName(state.a1)+(state.a1===state.a2?'':loc(' ve ',' and ')+playerName(state.a2)):loc('Takım B: ','Team B: ')+playerName(state.b1)+(state.b1===state.b2?'':loc(' ve ',' and ')+playerName(state.b2))}</Text>
    </View>}
   </Card>
-  <Card style={{gap:area.active?4:10,padding:area.active?6:16}}>
+  {!area.active&&<Card style={{gap:10,padding:16}}>
    {!area.active&&<Title size={16}>{loc('Canlı Tepkiler','Live Reactions')} {reaction??''}</Title>}
    <View style={styles.reactions}>{emojiList.map(emoji=><Tap key={emoji} onPress={()=>cheer(emoji)} style={styles.reaction}><Text style={{fontSize:24}}>{emoji}</Text></Tap>)}</View>
-  </Card>
+  </Card>}
  </View>;
 }
 const styles=StyleSheet.create({
@@ -461,8 +467,8 @@ const styles=StyleSheet.create({
  scoreSide:{minWidth:76,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:8,paddingVertical:5,borderRadius:10,borderWidth:1,borderColor:'transparent'},
  rightScoreSide:{flexDirection:'row-reverse'},
  scorePaddle:{width:5,height:20,borderRadius:3},
- teamA:{color:colors.cyan,fontSize:13,fontWeight:'800'},
- teamB:{color:colors.gold,fontSize:13,fontWeight:'800'},
+ teamA:{color:colors.teamA,fontSize:13,fontWeight:'800'},
+ teamB:{color:colors.teamB,fontSize:13,fontWeight:'800'},
  teams:{flexDirection:'row',justifyContent:'space-between',gap:12,paddingHorizontal:4},
  controls:{flexDirection:'row',gap:10},
  paddleControls:{flexDirection:'column',gap:12,width:'100%'},

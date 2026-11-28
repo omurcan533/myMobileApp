@@ -1,7 +1,7 @@
 import { translate } from '../lib/i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Easing, GestureResponderEvent, Image, ImageBackground, ImageSourcePropType, LayoutChangeEvent,
+  ActivityIndicator, Animated, Easing, GestureResponderEvent, Image, ImageSourcePropType, LayoutChangeEvent, KeyboardAvoidingView,
   Modal, PanResponder, Platform, Pressable, PressableProps, ScrollView, useWindowDimensions,
   StyleProp, StyleSheet, Text as RNText, TextInput, TextInputProps, TextProps, TextStyle, View, ViewStyle,
 } from 'react-native';
@@ -10,7 +10,6 @@ import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, gradients, radius } from '../lib/theme';
-import { art } from '../lib/art';
 import { soundFx } from '../lib/soundEffects';
 import { haptic } from '../lib/haptics';
 
@@ -46,33 +45,7 @@ export function Text({ display, style, ...rest }: TextProps & { display?: boolea
  * kartlar klavyenin altında kalmaz; tarayıcı araç çubukları da görünür alana dahildir.
  */
 
-/** Shared, in-flow wall clock header for every Screen. */
-function ScreenClock() {
-  const [time, setTime] = useState(() => new Date());
-  useEffect(() => {
-    const tick = () => setTime(new Date());
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, []);
-  const value = [time.getHours(), time.getMinutes(), time.getSeconds()]
-    .map((part) => String(part).padStart(2, '0')).join(':');
-  return (
-    <View pointerEvents="none" style={screenClockStyles.row}>
-      <View style={screenClockStyles.badge}>
-        <Ionicons name="time-outline" size={13} color={colors.cyan} />
-        <Text style={screenClockStyles.text}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-
-const screenClockStyles = StyleSheet.create({
-  row: { height: 32, flexShrink: 0, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'flex-start', marginBottom: 4 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(10, 20, 39, 0.92)', borderWidth: 1, borderColor: 'rgba(100, 210, 255, 0.35)' },
-  text: { color: '#FFFFFF', fontSize: 12, fontVariant: ['tabular-nums'], fontFamily: 'Sora_600SemiBold' },
-});
-
-export function Screen({ children, style, active=false }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; active?:boolean }) {
+export function Screen({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; active?:boolean }) {
   const insets = useSafeAreaInsets();
   const [outerH, setOuterH] = useState(0);
   const [vv, setVv] = useState<{ h: number; top: number } | null>(null);
@@ -133,12 +106,6 @@ export function Screen({ children, style, active=false }: { children: React.Reac
       style={{ flex: 1, minHeight: 0, backgroundColor: colors.bg, overflow: 'hidden' }}
       onLayout={(e) => setOuterH(Math.round(e.nativeEvent.layout.height))}
     >
-      <ImageBackground source={art.bg} resizeMode="cover" style={StyleSheet.absoluteFill} imageStyle={{ opacity: 0.6 }} />
-      <LinearGradient
-        colors={['rgba(5,10,20,0.5)', 'rgba(5,10,20,0.8)', 'rgba(5,10,20,0.95)']}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
       <View
         style={[
           { paddingHorizontal: width<380?10:14, paddingTop: topPad, paddingBottom: bottomPad, minHeight:0 },
@@ -146,7 +113,6 @@ export function Screen({ children, style, active=false }: { children: React.Reac
           style,
         ]}
       >
-        {!active&&<ScreenClock />}
         {children}
       </View>
     </View>
@@ -440,15 +406,8 @@ export function Btn({
         {
           transform: [{ scale }, { translateY }],
           opacity: disabled ? 0.45 : 1,
-          borderRadius: radius.full,
+          borderRadius: 16,
           minWidth:0,maxWidth:'100%',
-        },
-        cfg && {
-          shadowColor: cfg.glow,
-          shadowOpacity: 0.55,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: disabled ? 0 : 8,
         },
         style,
       ]}
@@ -461,7 +420,7 @@ export function Btn({
         onPress={handlePress}
         onPressIn={(e) => { press(1); rp.onPressIn(e); }}
         onPressOut={() => { press(0); rp.onPressOut(); }}
-        style={{ borderRadius: radius.full, overflow: 'hidden', backgroundColor: 'transparent' }}
+        style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: 'transparent' }}
       >
         {cfg ? (
           <LinearGradient colors={cfg.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.btn, { height: sz.h, paddingHorizontal: sz.px }]}>
@@ -531,16 +490,9 @@ export function IconBtn({
 export function Card({
   children, style, accent, gradient,
 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; accent?: string; gradient?: Grad }) {
-  const border = accent ? alpha(accent, 0.4) : colors.border;
   return (
-    <View style={[s.card, { borderColor: border, shadowColor: accent ?? '#000' }, accent && s.cardGlow, style]}>
-      <LinearGradient
-        colors={gradient ?? [accent ? alpha(accent, 0.16) : 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 0.7 }}
-        style={s.cardSheen}
-        pointerEvents="none"
-      />
+    <View style={[s.card, accent && { borderColor: alpha(accent, 0.35) }, style]}>
+      {gradient && <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} pointerEvents="none" />}
       {children}
     </View>
   );
@@ -548,7 +500,7 @@ export function Card({
 
 export function Title({ children, size = 28, color, style }: { children: React.ReactNode; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
   return (
-    <Text display style={[{ color: color ?? colors.text, fontWeight: '800', letterSpacing: -0.4, fontSize: size, lineHeight: size * 1.15 }, style]}>
+    <Text display style={[{ color: color ?? colors.text, fontWeight: '700', letterSpacing: -0.4, fontSize: size, lineHeight: size * 1.15 }, style]}>
       {children}
     </Text>
   );
@@ -1133,15 +1085,52 @@ export function TabBar<K extends string>({ items, active, onChange }: { items: T
 export function Sheet({ visible, onClose, children, centered }: {
   visible: boolean; onClose: () => void; children: React.ReactNode; centered?: boolean;
 }) {
+  const scrollRef = useRef<ScrollView>(null);
+  const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const vp = window.visualViewport;
+    let frame = 0;
+    const update = () => {
+      const height = Math.round(vp?.height ?? window.innerHeight);
+      if (height > 0) setViewport({ height, top: Math.round(vp?.offsetTop ?? 0) });
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const scroll = scrollRef.current?.getScrollableNode();
+        const input = document.activeElement;
+        if (!(scroll instanceof HTMLElement) || !(input instanceof HTMLElement) || !scroll.contains(input)) return;
+        const bounds = scroll.getBoundingClientRect();
+        const focus = input.getBoundingClientRect();
+        const bottom = Math.min(bounds.bottom, (vp?.offsetTop ?? 0) + (vp?.height ?? window.innerHeight)) - 12;
+        const top = Math.max(bounds.top, vp?.offsetTop ?? 0) + 12;
+        if (focus.bottom > bottom) scroll.scrollTop += focus.bottom - bottom;
+        else if (focus.top < top) scroll.scrollTop -= top - focus.top;
+      });
+    };
+    update();
+    vp?.addEventListener('resize', update);
+    vp?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    document.addEventListener('focusin', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      vp?.removeEventListener('resize', update);
+      vp?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      document.removeEventListener('focusin', update);
+    };
+  }, [visible]);
   return (
     <Modal visible={visible} transparent animationType={centered ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <View style={[s.backdrop, centered ? { justifyContent: 'center', padding: 24 } : { justifyContent: 'flex-end' }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[centered ? s.dialog : s.sheet,{maxHeight:'90%',minHeight:0,flexShrink:1}]}>
-          {!centered && <View style={s.handle} />}
-          <ScrollView style={{flexShrink:1,minHeight:0}} contentContainerStyle={{gap:12,paddingBottom:12}} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <KeyboardAvoidingView style={[{flex:1}, Platform.OS==='web' && viewport ? {position:'absolute',left:0,right:0,top:viewport.top,height:viewport.height} : null]} behavior={Platform.OS==='ios'?'padding':undefined}>
+        <View style={[s.backdrop, centered ? { justifyContent: 'center', padding: 24 } : { justifyContent: 'flex-end' }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <View style={[centered ? s.dialog : s.sheet,{maxHeight:'90%',minHeight:0,flexShrink:1}]}>
+            {!centered && <View style={s.handle} />}
+            <ScrollView ref={scrollRef} style={{flexShrink:1,minHeight:0}} contentContainerStyle={{gap:12,paddingBottom:12}} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1233,26 +1222,21 @@ export function useToast() {
 // ============================================================================
 const s = StyleSheet.create({
   btn: {
-    borderRadius: radius.full,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.3)',
-    borderTopColor: 'rgba(255,255,255,0.7)',
-    borderBottomWidth: 3.5,
-    borderBottomColor: 'rgba(0,0,0,0.32)',
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   btnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  btnGhost: { backgroundColor: colors.glass, borderColor: colors.borderLight, borderBottomColor: colors.borderLight, borderBottomWidth: 1.5 },
+  btnGhost: { backgroundColor: colors.glass, borderColor: colors.borderLight, borderBottomColor: colors.borderLight, borderBottomWidth: 1 },
 
   iconBtn: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.borderLight, alignItems: 'center', justifyContent: 'center' },
   iconBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   iconBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
   card: { backgroundColor: colors.glass, borderRadius: radius.lg, padding: 18, borderWidth: 1, overflow: 'hidden' },
-  cardGlow: { shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  cardSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
 
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.full, borderWidth: 1, alignSelf: 'flex-start' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: radius.full, borderWidth: 1, paddingLeft: 5, alignSelf: 'flex-start' },

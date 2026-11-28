@@ -3,10 +3,10 @@ import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Animated, Easing, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar, Btn, Eyebrow, Pulse, Reveal, RoomExitButton, Screen, Text, useToast } from '../components/ui';
+import { Avatar, Btn, Eyebrow, Pulse, Reveal, RoomExitButton, Screen, Muted, Text, Title, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { avatarFor, teamMascot } from '../lib/art';
-import { alpha, colors, teamColor } from '../lib/theme';
+import { alpha, colors, teamColor, teamName } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
 import { haptic } from '../lib/haptics';
 import type { CaptainDuelRoll, CaptainDuelState, Ctx, Player, Side } from '../lib/types';
@@ -935,39 +935,58 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     }
   };
 
+  if (captainsFinished && (!hasInteractiveDuel || showCaptainsSummary)) {
+    const myTeam = players.filter(player => player.team_side === ctx.me.team_side);
+    const captain = myTeam.find(player => player.is_captain);
+    const teammates = myTeam.filter(player => player.id !== ctx.me.id);
+    const color = teamColor(ctx.me.team_side);
+    return (
+      <Screen>
+        <View style={s.roleHeader}>
+          <Muted>{translate("Takımın belli oldu")}</Muted>
+          <RoomExitButton onExit={ctx.exitRoom} />
+        </View>
+        <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={s.roleContent}>
+          <Avatar source={avatarFor(ctx.me.nickname,ctx.me.avatar_id)} size={112} ring={color} glow={false} />
+          <Text style={[s.roleTeam,{color}]}>{teamName(ctx.me.team_side)}</Text>
+          <Title size={32} style={{textAlign:'center'}}>
+            {ctx.me.is_captain ? translate("Sen kaptansın.") : translate("Bu takım senin.")}
+          </Title>
+          <Muted style={s.roleCopy}>
+            {teammates.length ? format("Takım arkadaşların: {0}",teammates.map(player=>player.nickname).join(', ')) : translate("Takımının tek oyuncususun.")}
+          </Muted>
+          {!ctx.me.is_captain && captain && <Text style={s.roleCaptain}>{format("Kaptanın {0}.",captain.nickname)}</Text>}
+          <View style={[s.roleTask,{borderColor:alpha(color,0.35)}]}>
+            <Ionicons name={ctx.me.is_captain?'ribbon-outline':'bulb-outline'} size={22} color={color} />
+            <View style={{flex:1,gap:8}}>
+              <Text style={s.roleTaskText}>{ctx.me.is_captain
+                ? translate("Bilmecede takımının son cevabını sen göndereceksin.")
+                : translate("Bilmecede fikrini kaptanına öner. Mini oyunlarda herkes oynar.")}</Text>
+              {ctx.me.is_architect && <Text style={s.roleTaskText}>{translate("Mimar da sensin. Kazandığınız parçaları yaratığınıza sen yerleştireceksin.")}</Text>}
+            </View>
+          </View>
+          <Muted style={s.roleCopy}>{translate("Kazandığınız her tur, yaratığınız için yeni bir parça getirir.")}</Muted>
+        </ScrollView>
+        <View style={s.roleFooter}>
+          {ctx.me.is_host ? <Btn title={translate("Görevimi anladım · Başlat")} tone="success" loading={busy} disabled={busy} onPress={startGame} />
+            : <Muted style={s.roleCopy}>{translate("Kurucu ilk oyunu başlatınca hazırlık ekranını göreceksin.")}</Muted>}
+        </View>
+        {toast}
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {/* Header Row */}
         <View style={s.headerRow}>
           <View style={s.heading}>
-            <Eyebrow live color={colors.mint} dot={colors.mint}>
-              {isPlacingTeams
-                ? translate("Takım Dağılımı")
-                : !isDuelStarted
-                ? translate("Takımlar Hazır")
-                : isDuelActive
-                ? translate("Canlı Kaptanlık Düellosu")
-                : translate("Takımlar ve Liderler")}
-            </Eyebrow>
-            <Text display style={s.title}>
-              {isPlacingTeams
-                ? translate("Taraflar Belli Oluyor")
-                : !isDuelStarted
-                ? translate("Kadrolar Belirlendi! ⚔️")
-                : isDuelActive
-                ? translate("Zarları At, Lider Ol! 🎲")
-                : translate("Takımlar ve Kaptanlar")}
+            <Eyebrow color={colors.mint}>{isPlacingTeams ? translate("Takım dağılımı") : translate("Kaptan seçimi")}</Eyebrow>
+            <Text display style={[s.title,{fontSize:28}]}>
+              {isPlacingTeams ? translate("Takımın belirleniyor") : translate("Sırayla zar atın")}
             </Text>
-            <Text style={s.subtitle}>
-              {isPlacingTeams
-                ? translate("Oyuncular sırayla takımlarına yerleşiyor")
-                : !isDuelStarted
-                ? translate("Takımlar oluşturuldu, kaptanlar zar düellosuyla seçilecek")
-                : isDuelActive
-                ? translate("Oyuncular sırayla 2 zar atıyor, en yüksek atan kaptan seçiliyor")
-                : translate("Takım dağılımı ve kaptanlar tamamlandı")}
-            </Text>
+            <Text style={s.subtitle}>{isPlacingTeams ? translate("Birazdan takımını ve görevini göreceksin.") : translate("En yüksek zarı atan takım kaptanı olur.")}</Text>
           </View>
           <RoomExitButton onExit={ctx.exitRoom} />
         </View>
@@ -1157,6 +1176,15 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
 }
 
 const s = StyleSheet.create({
+  roleHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingBottom:12},
+  roleContent: {flexGrow:1,alignItems:'center',justifyContent:'center',gap:18,paddingHorizontal:6,paddingVertical:24},
+  roleTeam: {fontSize:14,fontWeight:'700'},
+  roleCopy: {textAlign:'center',lineHeight:23},
+  roleCaptain: {color:colors.textSoft,fontSize:15},
+  roleTask: {flexDirection:'row',alignItems:'flex-start',gap:12,padding:16,borderWidth:1,borderRadius:18,backgroundColor:colors.surface,width:'100%'},
+  roleTaskText: {color:colors.textSoft,fontSize:14,lineHeight:22},
+  roleFooter: {paddingTop:12,paddingBottom:10},
+
   content: { flexGrow: 1, justifyContent: 'flex-start', gap: 10, paddingBottom: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   heading: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 2 },

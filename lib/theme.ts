@@ -1,43 +1,39 @@
 import { translate, format } from './i18n';
 import type { Side } from './types';
 
-/**
- * Tasarım sistemi — "Neon Arena" teması.
- * Fantasy-Football kart dili (koyu, neon cyan/mor/magenta glow, gradyan kartlar) +
- * Tap-2-Earn oyun ekonomisi dili (camsı paneller, altın/elmas rozetler, parlak butonlar).
- */
+/** Shared opaque navy surfaces, mint actions and distinct team colors. */
 export const colors = {
   // Zemin
-  bg: '#050A14',
-  bg2: '#0A1426',
-  surface: '#0E1A30',
-  surface2: '#14233F',
-  surfaceElevated: '#1A2D4E',
-  glass: 'rgba(16, 30, 54, 0.72)',
-  glassStrong: 'rgba(12, 22, 42, 0.88)',
-  inset: 'rgba(3, 8, 18, 0.62)',
+  bg: '#0C1522',
+  bg2: '#101B2A',
+  surface: '#152233',
+  surface2: '#1B2B3D',
+  surfaceElevated: '#233449',
+  glass: '#152233',
+  glassStrong: '#152233',
+  inset: '#101B2A',
 
   // Çizgiler
-  border: 'rgba(120, 190, 255, 0.14)',
-  borderLight: 'rgba(120, 200, 255, 0.28)',
+  border: '#2B3B4D',
+  borderLight: '#4A5C6E',
 
   // Metin
-  text: '#FFFFFF',
-  textSoft: '#D6E4FA',
-  muted: '#8FA3C4',
-  subtle: '#5C7194',
+  text: '#F5F5EE',
+  textSoft: '#DFE5EC',
+  muted: '#AEBAC8',
+  subtle: '#8A9AAC',
 
   // Takımlar
-  teamA: '#FF6B8B',
-  teamB: '#38D6FF',
+  teamA: '#FFCD8A',
+  teamB: '#BAB4FC',
 
   // Neon aksanlar
-  cyan: '#22E3FF',
-  accent: '#3B9BFF',
+  cyan: '#91EFC2',
+  accent: '#91EFC2',
   violet: '#8B5CF6',
   magenta: '#FF4FD8',
-  mint: '#34F5B0',
-  green: '#22D89A',
+  mint: '#91EFC2',
+  green: '#75D7A8',
   yellow: '#FFC83D',
   gold: '#FFB52E',
   orange: '#FF8A3D',
@@ -47,16 +43,16 @@ export const colors = {
 
 /** Gradyan paletleri (LinearGradient için, her biri 2 durak). */
 export const gradients = {
-  primary: ['#2FE0FF', '#3B7BFF'] as const,
-  success: ['#6CFFC4', '#16C784'] as const,
+  primary: ['#91EFC2', '#91EFC2'] as const,
+  success: ['#91EFC2', '#91EFC2'] as const,
   danger: ['#FF7A93', '#E8344F'] as const,
   gold: ['#FFE066', '#FF9F1C'] as const,
   violet: ['#B28CFF', '#6D3DF0'] as const,
   magenta: ['#FF7AE6', '#B53DF0'] as const,
   card: ['rgba(30, 52, 92, 0.9)', 'rgba(10, 20, 40, 0.92)'] as const,
-  screen: ['#050A14', '#0A1426'] as const,
-  teamA: ['#FF8FA8', '#E8344F'] as const,
-  teamB: ['#5EE6FF', '#2A7BFF'] as const,
+  screen: ['#0C1522', '#101B2A'] as const,
+  teamA: ['#FFCD8A', '#FFCD8A'] as const,
+  teamB: ['#BAB4FC', '#BAB4FC'] as const,
 };
 
 export const radius = { xs: 8, sm: 12, md: 18, lg: 24, xl: 32, full: 9999 };

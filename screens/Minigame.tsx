@@ -1,10 +1,11 @@
-import { GameInstructions } from '../components/GameInstructions';
+import { GamePreparation } from '../components/GamePreparation';
+import { RoundOutcome } from '../components/RoundOutcome';
+import { CountdownOverlay } from '../components/CountdownOverlay';
 import { getLanguage, translate, useLanguage, format } from '../lib/i18n';
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Hint } from '../components/Hint';
 import { PongDuel } from '../components/PongDuel';
 import { TugOfWar } from '../components/TugOfWar';
 import { SurvivorMemoryGame } from '../components/SurvivorMemoryGame';
@@ -33,6 +34,10 @@ import type { Ctx, MinigameEntry, Player, Side } from '../lib/types';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function MinigameScreen({ ctx }: { ctx: Ctx }) {
+  return <MinigameRound key={latestMinigame(ctx.data.minigames)?.id ?? 'waiting'} ctx={ctx}/>;
+}
+
+function MinigameRound({ ctx }: { ctx: Ctx }) {
   useLanguage();
   const { data, me } = ctx;
   const originalMg = latestMinigame(data.minigames);
@@ -42,6 +47,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
   const advancing=useRef<string|null>(null);
   const now = useNow(originalMg?.kind === 'pong' || originalMg?.kind === 'survivor_memory' ? 1000 : 100);
   const mg = originalMg;
+  const [showDetails,setShowDetails]=useState(false);
   const [friendQuizOpen,setFriendQuizOpen]=useState(false);
   const [pongHolding, setPongHolding] = useState(false);
   const [lineDrawing, setLineDrawing] = useState(false);
@@ -82,7 +88,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
   const mine = entries.find((e) => e.player_id === me.id);
   const live = mg.status === 'live';
   const isPreparing = live && !mg.starts_at;
-  const mathCount=mathSelection?.id===mg.id?mathSelection.count:mg.math_state?.count;
+  const mathCount=mathSelection?.id===mg.id?mathSelection.count:(mg.math_state?.count??1);
   const mathIndex=mg.math_state?.index??1;
   const goAt = mg.starts_at ? Date.parse(mg.starts_at) : 0;
   const go = !isPreparing && (mg.starts_at ? now >= goAt : false);
@@ -93,11 +99,6 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
   const continueAt = mg.resolved_at ? Date.parse(mg.resolved_at) + 6000 : 0;
   const continueReady = !live && !!mg.resolved_at && now >= continueAt;
   const continueWait = Math.max(0, Math.ceil((continueAt - now) / 1000));
-
-  const briefingStart = data.room.phase_started_at ? Date.parse(data.room.phase_started_at) : 0;
-  const briefingReadyAt = briefingStart + 5000;
-  const canContinueBriefing = now >= briefingReadyAt;
-  const briefingWaitSeconds = Math.max(0, Math.ceil((briefingReadyAt - now) / 1000));
 
   const variant = minigameVariant(mg.kind, mg.id);
 
@@ -152,7 +153,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
   };
 
   const startMinigame = async () => {
-    if (!me.is_host || data.room.paused || busy || !canContinueBriefing) return;
+    if (!me.is_host || data.room.paused || busy) return;
     setBusy(true);
     try {
       if(mg.kind==='tug_of_war')await api.minigameTugDuration(mg.id,tugDuration);
@@ -191,14 +192,29 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
     : mg.kind === 'social_guess' ? translate("Sorudaki durumu en iyi karşılayan oyuncuyu seç. Takımların seçim oranı karşılaştırılır.")
     : variant === 'memory' ? translate("Parçaların yanma sırasını izle. Sıra sende olduğunda aynı parçaları aynı sırayla seç.")
     : variant === 'balance' ? translate("Göstergeyi takip et ve doğru anda dokunarak dengeyi koru.")
-    : translate("Sinyalin yeşile dönmesini bekle. Yeşil olduğunda olabildiğince hızlı dokun; erken dokunma.");
-  const lineResult = mg.kind === 'line_connect' && !live
-    ? mg.winner_side === me.team_side ? 'won' : mg.winner_side ? 'lost' : 'draw'
-    : null;
+    : translate("Yeşil sinyali bekle ve dokun. Beş deneme yapacaksın; ortalama tepki süren takımına yazılır.");
   const lineWinner = data.players.find(player => player.id === mg.line_connect_state?.winner_player_id);
-  const lineWinnerEntry = entries.find(entry => entry.player_id === lineWinner?.id);
-  const lineResultColor = lineResult === 'won' ? colors.mint : lineResult === 'lost' ? '#FF718A' : colors.yellow;
-
+  const task = mg.kind === 'tug_of_war' ? translate("İbre hedefteyken Çek düğmesine dokun.")
+    : mg.kind === 'pong' ? translate("Kendi çubuğunu yukarı ve aşağı hareket ettir.")
+    : mg.kind === 'survivor_memory' ? me.is_captain
+      ? translate("Kaptansın. Yeşil fayansları ezberle, sonra sırayla seç.")
+      : translate("Fayansları ezberle ve kaptanına doğru yolu söyle.")
+    : mg.kind === 'song_complete' ? translate("Eksik şarkı adını tamamlayıp gönder.")
+    : mg.kind === 'line_connect' ? translate("Aynı renkli noktaları kesişmeden birleştir.")
+    : mg.kind === 'math_guess' ? translate("Tahminini yaz. Doğru sayıya en yakın cevap kazanır.")
+    : mg.kind === 'social_guess' ? translate("Sorudaki duruma en uygun oyuncuyu seç.")
+    : variant === 'memory' ? translate("Sırayı izle, sonra aynı parçaları aynı sırayla seç.")
+    : variant === 'balance' ? translate("Göstergeyi yeşil bölgede tut.")
+    : translate("Yeşil olunca dokun. Beş denemenin ortalaması alınır.");
+  const resultReason = !mg.winner_side ? translate("Süre doldu veya takımlar eşit kaldı.") : mg.kind === 'line_connect' && lineWinner
+    ? format("{0} bulmacayı en hızlı tamamladı.", lineWinner.nickname)
+    : mg.kind === 'math_guess' ? translate("Doğru sayıya yakınlık ve eşitlikte cevap süresi karşılaştırıldı.")
+    : mg.kind === 'tug_of_war' ? translate("Süre sonunda daha güçlü olan takım kazandı.")
+    : mg.kind === 'pong' ? translate("Maç sonunda daha çok gol atan takım kazandı.")
+    : mg.kind === 'survivor_memory' ? translate("Parkuru ilk bitiren takım kazandı.")
+    : mg.kind === 'song_complete' ? translate("Şarkı adını ilk doğru tamamlayan takım kazandı.")
+    : mg.kind === 'social_guess' ? translate("Oyuncuların seçimleri karşılaştırıldı.")
+    : translate("Takımların ortalama tamamlama süreleri karşılaştırıldı.");
   const mathGame = mg.kind === 'math_guess' && (
     <MathGuessGame
       key={mg.id}
@@ -212,74 +228,50 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
       busy={busy}
     />
   );
-  const pongStartButton = me.is_host ? (
-    <Btn title={translate("Başlat")} size="lg" tone="success"
-      disabled={!canContinueBriefing || busy || data.room.paused}
-      loading={busy} onPress={startMinigame} />
-  ) : null;
+  if (isPreparing) return <Screen>
+    <GamePreparation ctx={ctx} stageKey={'minigame:' + mg.id} title={mode.label}
+      task={task} rules={briefingInstructions} busy={busy}
+      disabled={data.room.paused || (mg.kind==='math_guess' && mathIndex===1 && !mathCount)}
+      onStart={startMinigame}>
+      {mg.kind==='math_guess' && <View style={{gap:10}}>
+        <Title size={18}>{mathIndex===1 ? translate("Kaç tahmin sorusu oynansın?") : format("Soru {0} / {1}",mathIndex,mg.math_state?.count??1)}</Title>
+        {me.is_host && mathIndex===1 ? <View style={{flexDirection:'row',gap:10}}>
+          {([1,3,5] as const).map(count=><Btn key={count} title={format("{0} soru",count)}
+            tone={mathCount===count?'success':'ghost'} style={{flex:1}} size="sm"
+            onPress={()=>setMathSelection({id:mg.id,count})}/>)}
+        </View> : mathIndex===1 ? <Muted>{translate("Oda kurucusu 1, 3 veya 5 soru seçecek.")}</Muted> : null}
+      </View>}
+      {mg.kind==='tug_of_war' && me.is_host && <View style={{gap:8}}>
+        <Muted>{translate("Oyun süresi")}</Muted>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {([30,60,90,120] as const).map(seconds=><Btn key={seconds} title={format("{0} sn",seconds)} size="sm"
+            tone={tugDuration===seconds?'success':'ghost'} onPress={()=>setTugDuration(seconds)}/>)}
+        </View>
+      </View>}
+      {mg.kind==='pong' && <PongDuel setupOnly ctx={ctx} mg={mg} live={live} onControlHoldChange={setPongHolding}/>}
+    </GamePreparation>
+    {toast}
+  </Screen>;
   return (
     <Screen key={mg.id+String(isPreparing)} active={live&&!isPreparing}>
       {live&&!isPreparing&&<PlayHeader ctx={ctx} left={left} label={mode.label} instructions={briefingInstructions} onPause={togglePause} busy={busy}/>}
       <PlayArea active={live&&!isPreparing} viewportRef={viewportRef} onLayout={measure}>
       <ScrollView key={mg.id+':'+String(isPreparing)+':'+String(mg.kind === 'math_guess' && !live)} ref={scrollRef} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} scrollEnabled={!pongHolding && !(mg.kind === 'line_connect' && lineDrawing)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[{ flex: 1,minHeight:0 }, pongWebStyle]} contentContainerStyle={[s.scroll,live&&!isPreparing&&{gap:8,paddingTop:0,paddingBottom:4},pongWebStyle]} showsVerticalScrollIndicator={false}>
-        {!live && mathGame}
-        {(isPreparing||!live)&&<Scoreboard ctx={ctx} />}
+        {!live && <View ref={mg.kind==='pong'?undefined:anchorRef} collapsable={false} onLayout={measure}>
+          <RoundOutcome ctx={ctx} winner={mg.winner_side} reason={resultReason} reward={translate("+2 puan")} hideNext={mg.kind==='pong'} compact={mg.kind==='math_guess'}
+            nextLabel={mg.kind==='math_guess' && mathIndex<(mg.math_state?.count??1) ? translate("Sıradaki soru") : translate("Sıradaki aşamaya geç")}
+            onContinue={me.is_host && mg.kind!=='pong' ? continueGame : undefined}
+            disabled={!continueReady || busy || data.room.paused} busy={busy}>
+            {mg.kind==='math_guess' && mathGame}
+          </RoundOutcome>
+        </View>}
+        {live && mg.kind!=='pong' && mg.kind!=='tug_of_war' && <View style={s.taskBand}>
+          <Ionicons name={mg.kind==='survivor_memory'&&me.is_captain?'ribbon':'bulb-outline'} size={20} color={colors.mint}/>
+          <Text style={s.taskText}>{task}</Text>
+        </View>}
+        {!live && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Oyun ayrıntılarını gör")} tone="ghost" size="sm" onPress={()=>setShowDetails(value=>!value)}/>}
+        {(live || showDetails) && (mg.kind === 'tug_of_war' ? (
 
-      {(isPreparing||!live)&&<View style={s.headerRow}>
-        <View style={s.header}>
-          <Eyebrow live icon={mode.icon} color={mode.color} dot={mode.color}>{mode.label}</Eyebrow>
-          <Title size={mg.kind === 'pong' ? 23 : 30}>{mg.kind === 'pong' ? translate("Pong Maçı") : mg.kind === 'tug_of_war' ? translate("Halat Çekme") : translate("Devre Arası")}</Title>
-        </View>
-        <Btn
-          title={me.is_captain ? (data.room.paused ? translate("Devam Et") : translate("Mola")) : translate("Mola · Kaptan")}
-          icon={data.room.paused ? 'play' : 'pause'}
-          tone={data.room.paused && me.is_captain ? 'success' : 'ghost'}
-          size="md"
-          disabled={busy || !me.is_captain}
-          onPress={togglePause}
-        />
-      </View>}
-
-        {(isPreparing||!live)&&mg.kind !== 'pong' && <Hint id="minigame" text={translate("Mini oyunu kazanan takım bonus parça alır!")} />}
-
-
-        {isPreparing ? (
-          <Card accent={mode.color} style={s.briefingCard}>
-            {mg.kind === 'pong' && pongStartButton ? (
-              <View style={s.pongBriefingHeader}>
-                <Title size={26} style={s.pongBriefingTitle}>{mode.label}</Title>
-                {pongStartButton}
-              </View>
-            ) : (
-              <Title size={26} style={{ textAlign: 'center' }}>{mode.label}</Title>
-            )}
-            <GameInstructions key={mg.id} text={briefingInstructions} color={mode.color} />
-            {mg.kind==='math_guess'&&<View style={{gap:10}}>
-              <Title size={19}>{mathIndex===1?translate("Kaç tahmin sorusu oynansın?"):format("Soru {0} / {1}", mathIndex, mg.math_state?.count??1)}</Title>
-              {me.is_host&&mathIndex===1?<View style={{flexDirection:'row',gap:10}}>{([1,3,5] as const).map(count=><Pressable key={count} accessibilityRole="button" accessibilityState={{selected:mathCount===count}} onPress={()=>setMathSelection({id:mg.id,count})} style={{flex:1,padding:16,borderRadius:12,borderWidth:2,borderColor:mathCount===count?colors.cyan:colors.border,backgroundColor:mathCount===count?alpha(colors.cyan,0.2):colors.glassStrong}}><Text style={{textAlign:'center',fontWeight:'900',color:mathCount===count?colors.cyan:colors.text}}>{count}  {translate("soru")}</Text></Pressable>)}</View>:mathIndex===1?<Muted>{translate("Oda kurucusu 1, 3 veya 5 soru seçecek.")}</Muted>:null}
-              <Muted>{translate("Her sorunun ayrı tahmin süresi ve sonucu var.")}</Muted>
-            </View>}
-            {mg.kind === 'pong' && <PongDuel ctx={ctx} mg={mg} live={live} onControlHoldChange={setPongHolding} />}
-            {me.is_host && mg.kind !== 'pong' ? (
-              <Btn
-                title={canContinueBriefing ? translate("Oyunu Başlat") : format("Kuralları Oku · {0} sn", briefingWaitSeconds)}
-                icon={canContinueBriefing ? 'play' : 'hourglass'}
-                tone={canContinueBriefing ? 'success' : 'ghost'}
-                size="lg"
-                disabled={!canContinueBriefing || busy || data.room.paused || (mg.kind==='math_guess'&&mathIndex===1&&!mathCount)}
-                loading={busy}
-                onPress={startMinigame}
-                style={{ alignSelf: 'stretch', marginTop: 6 }}
-              />
-            ) : !me.is_host ? (
-              <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
-                <ActivityIndicator size="small" color={mode.color} />
-                <Muted style={{ textAlign: 'center' }}>{translate("Kuralları okuyabilirsin. Oyun yöneticisi Oyunu Başlat dediğinde 3 saniyelik geri sayım başlayacak.")}</Muted>
-              </View>
-            ) : null}
-
-          </Card>
-        ) : mg.kind === 'tug_of_war' ? (
           <View style={{gap:12}}>
            <TugOfWar key={mg.id} main paused={data.room.paused} pausedAt={data.room.paused_at} event={{...mg,created_at:mg.starts_at}} players={data.players} myId={me.id} isHost={me.is_host}/>
            {!live&&<Card style={{gap:12}}>
@@ -303,7 +295,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
             catch (error) { show((error as Error).message, 'error'); throw error; }
           }} />
         ) : mg.kind === 'math_guess' ? (
-          live && mathGame
+          live ? mathGame : null
         ) : (mg.kind === 'reflex' || mg.kind === 'memory') ? (
           variant === 'memory' ? (
             <MemoryGame
@@ -336,39 +328,15 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
             tap={tap}
             busy={busy}
           />
-        )}
+        ))}
 
-        {mg.kind === 'social_guess' && !isPreparing && <><Btn size="sm" tone="ghost" title={translate("Dostluk Hafızası")} onPress={()=>setFriendQuizOpen(true)}/><Sheet visible={friendQuizOpen} onClose={()=>setFriendQuizOpen(false)}><FriendMemoryQuiz key={mg.id} minigameId={mg.id} players={data.players} live={live} canPlay={go && !data.room.paused}/><Btn title={translate("Oyuna Dön")} onPress={()=>setFriendQuizOpen(false)}/></Sheet></>}
+        {live && mg.kind==='social_guess' && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Dostluk Hafızası")} tone="ghost" size="sm" onPress={()=>{setShowDetails(value=>!value);setFriendQuizOpen(true);}}/>}
+        {mg.kind === 'social_guess' && showDetails && <>{!live&&<Btn size="sm" tone="ghost" title={translate("Dostluk Hafızası")} onPress={()=>setFriendQuizOpen(true)}/>}<Sheet visible={friendQuizOpen} onClose={()=>setFriendQuizOpen(false)}><FriendMemoryQuiz key={mg.id} minigameId={mg.id} players={data.players} live={live} canPlay={go && !data.room.paused}/><Btn title={translate("Oyuna Dön")} onPress={()=>setFriendQuizOpen(false)}/></Sheet></>}
 
         {!live && mg.kind === 'pong' && <PongRematch ref={pongRematchRef} ctx={ctx} mg={mg} continueReady={continueReady} continueWait={continueWait} anchorRef={anchorRef} onAnchorLayout={measure} onShortcutStateChange={setPongShortcut}/>}
 
-        {mg.kind === 'line_connect' && lineResult && (
-          <View style={{borderWidth:1,borderColor:lineResultColor,borderRadius:18,padding:16,gap:10,overflow:'hidden'}}>
-            <LinearGradient
-              colors={lineResult === 'won' ? ['#123D38', '#0B2532'] : lineResult === 'lost' ? ['#451D34', '#171C34'] : ['#42351D', '#192338']}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={[s.lineResultIcon, { borderColor: lineResultColor }]}>
-              <Ionicons name={lineResult === 'won' ? 'trophy' : lineResult === 'lost' ? 'close-circle' : 'time'} size={46} color={lineResultColor} />
-            </View>
-            <Title size={30} color={lineResultColor} style={{ textAlign: 'center' }}>
-              {lineResult === 'won' ? translate("TEBRİKLER, KAZANDINIZ!") : lineResult === 'lost' ? translate("BU TURU KAYBETTİNİZ") : translate("SÜRE DOLDU!")}
-            </Title>
-            <Text style={s.lineResultText}>
-              {lineResult === 'won'
-                ? translate("Takımınız 6 rengi başarıyla birleştirdi! Bonus parça ve +2 puan kazandınız.")
-                : lineResult === 'lost'
-                ? translate("Rakip takım bulmacayı sizden önce tamamladı ve bonus parçayı kazandı.")
-                : translate("Bu turda kazanan çıkmadı. Bonus parça verilmedi.")}
-            </Text>
-            <Text style={[s.lineResultTeam, { color: lineResultColor }]}>
-              {mg.winner_side ? format("Kazanan: {0}", teamName(mg.winner_side)) : translate("Berabere")}
-            </Text>
-            {!!lineWinner && <Text style={[s.lineResultTeam,{color:lineResultColor}]}>{format("🏆 İlk tamamlayan: {0}{1}\nTakımına +2 puan kazandırdı.", lineWinner.nickname, lineWinnerEntry?.reaction_ms != null ? format(" · {0} sn", (lineWinnerEntry.reaction_ms/1000).toFixed(2)) : '')}</Text>}
-          </View>
-        )}
-
-        {mg.kind === 'line_connect' && <Card style={{gap:8}}>
+        {live && mg.kind==='line_connect' && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Oyuncu durumunu gör")} tone="ghost" size="sm" onPress={()=>setShowDetails(value=>!value)}/>}
+        {mg.kind === 'line_connect' && showDetails && <Card style={{gap:8}}>
           <Title size={18}>{live ? translate("Bitirme Süreleri · Yarış Devam Ediyor") : translate("Bitirme Sıralaması")}</Title>
           {[...data.players].sort((a,b)=>(entries.find(e=>e.player_id===a.id)?.reaction_ms??Infinity)-(entries.find(e=>e.player_id===b.id)?.reaction_ms??Infinity)).map((player,index)=>{
             const entry=entries.find(e=>e.player_id===player.id);
@@ -378,7 +346,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
         </Card>}
 
         {/* Katılım Durumu */}
-        {mg.kind !== 'pong' && <View style={s.progressWrap}>
+        {live && mg.kind !== 'pong' && <View style={s.progressWrap}>
           <View style={s.progressHead}>
             <Eyebrow icon="people" color={colors.muted}>{translate("Tamamlayan")}</Eyebrow>
             <Text display style={s.statusText}>{entries.length} / {total}</Text>
@@ -386,20 +354,7 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
           <ProgressBar pct={total ? entries.length / total : 0} colors={gradients.success} height={8} />
         </View>}
 
-        {/* Sonuç Kartı */}
-        {!live && (
-          <Card accent={mg.winner_side ? teamColor(mg.winner_side) : colors.muted} style={s.winnerCard}>
-            <View style={[s.bigIcon, { marginBottom: 0, backgroundColor: alpha(colors.gold, 0.14), borderColor: alpha(colors.gold, 0.5) }]}>
-              <Ionicons name={mg.winner_side ? 'trophy' : 'hand-left'} size={38} color={colors.gold} />
-            </View>
-            <Title size={24} color={mg.winner_side ? teamColor(mg.winner_side) : colors.text}>
-              {mg.winner_side ? format("{0} Kazandı!", teamName(mg.winner_side)) : translate("Berabere!")}
-            </Title>
-            <Muted>{mg.winner_side ? translate('Bonus parça + 2 puan') : translate('Bu sefer bonus yok.')}</Muted>
-          </Card>
-        )}
-
-        {!live && (mg.kind === 'reflex' || mg.kind === 'memory') && (
+        {!live && showDetails && (mg.kind === 'reflex' || mg.kind === 'memory') && (
           <ReflexResults
             title={getLanguage()==='en'?(variant === 'memory' ? 'Memory Results' : variant === 'balance' ? 'Balance Results' : 'Reflex Results'):(variant === 'memory' ? 'Hafıza Sonuçları' : variant === 'balance' ? 'Denge Sonuçları' : 'Refleks Sonuçları')}
             players={data.players}
@@ -408,34 +363,19 @@ export function MinigameScreen({ ctx }: { ctx: Ctx }) {
           />
         )}
 
-        {!live && mg.kind !== 'pong' && (
-          <Card accent={colors.cyan} style={{ gap: 10, paddingVertical: 12 }}>
-            <Eyebrow icon="eye" color={colors.cyan}>{translate("Mini oyun sonuçları")}</Eyebrow>
-            {(mg.kind==='memory'||mg.kind==='reflex'&&variant==='memory')&&me.is_host&&<Btn title={translate("Tekrar Oyna")} icon="refresh" tone="success" disabled={busy||data.room.paused} onPress={async()=>{if(busy)return;setBusy(true);try{await api.replayMemory(mg.id);}catch(error){show((error as Error).message,'error');}finally{setBusy(false);}}}/>}
-            {mg.kind==='survivor_memory'&&(me.is_host?
-              <Btn title={translate("Tekrar Oyna")} icon="refresh" tone="success" size="md" loading={busy} disabled={busy||data.room.paused}
-                onPress={async()=>{if(busy)return;setBusy(true);try{await api.survivorReplay(mg.id);}catch(error){show((error as Error).message,'error');}finally{setBusy(false);}}}/>
-              :<Muted>{translate("Oda kurucusu yeni bir parkurla tekrar oynatabilir.")}</Muted>)}
-            {me.is_host ? (
-             <View ref={anchorRef} collapsable={false} onLayout={measure}>
-              <Btn
-                title={continueReady ? translate('Sonraki Oyuna Geç') : `${translate('Sonuçları İncele')} · ${continueWait} ${translate('sn')}`}
-                icon={continueReady ? 'play-forward' : 'hourglass'}
-                tone="primary"
-                size="md"
-                disabled={!continueReady || busy || data.room.paused}
-                loading={busy}
-                onPress={continueGame}
-              />
-             </View>
-            ) : (
-              <Muted style={{ textAlign: 'center' }}>{translate("Sonraki oyun için kurucu bekleniyor.")}</Muted>
-            )}
-          </Card>
-        )}
+        {!live && showDetails && mg.kind !== 'pong' && <View style={{gap:10}}>
+          {(mg.kind==='memory'||mg.kind==='reflex'&&variant==='memory') && me.is_host && <Btn title={translate("Tekrar Oyna")} icon="refresh" tone="ghost"
+            disabled={busy||data.room.paused} onPress={async()=>{if(busy)return;setBusy(true);try{await api.replayMemory(mg.id);}catch(error){show((error as Error).message,'error');}finally{setBusy(false);}}}/>}
+          {mg.kind==='survivor_memory' && me.is_host && <Btn title={translate("Tekrar Oyna")} icon="refresh" tone="ghost"
+            disabled={busy||data.room.paused} onPress={async()=>{if(busy)return;setBusy(true);try{await api.survivorReplay(mg.id);}catch(error){show((error as Error).message,'error');}finally{setBusy(false);}}}/>}
+        </View>}
+
       </ScrollView>
+      {live && mg.kind!=='pong' && <CountdownOverlay
+        until={mg.kind==='survivor_memory' && mg.starts_at ? new Date(Date.parse(mg.starts_at)-9000).toISOString() : mg.starts_at}
+        paused={data.room.paused} pausedAt={data.room.paused_at}/>}
       </PlayArea>
-      <NextShortcut visible={showShortcut&&!data.room.paused} ready={continueReady} wait={continueWait} busy={mg.kind==='pong'?!!pongShortcut?.busy:busy}
+      <NextShortcut visible={mg.kind==='pong'&&showShortcut&&!data.room.paused} ready={continueReady} wait={continueWait} busy={mg.kind==='pong'?!!pongShortcut?.busy:busy}
         onPress={()=>{if(mg.kind==='pong')void pongRematchRef.current?.continueGame();else void continueGame()}}/>
       {data.room.paused && (
         <View style={s.paused}>
@@ -1120,6 +1060,8 @@ function MathGuessGame({
 }
 
 const s = StyleSheet.create({
+  taskBand: {flexDirection:'row',alignItems:'flex-start',gap:10,backgroundColor:alpha(colors.mint,0.09),borderRadius:16,padding:14},
+  taskText: {flex:1,color:colors.textSoft,fontSize:15,lineHeight:22},
   lineResultOverlay: { marginTop: 14, borderWidth: 2, borderRadius: 24, paddingVertical: 30, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', gap: 14, overflow: 'hidden', minHeight: 280 },
   lineResultIcon: { width: 84, height: 84, borderRadius: 42, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0A1727' },
   lineResultText: { color: '#F1F5FF', fontSize: 17, lineHeight: 25, fontWeight: '700', textAlign: 'center' },

@@ -1,17 +1,19 @@
+import { PlayHeader } from '../components/PlayHeader';
+import { CaptainTransfer } from '../components/CaptainTransfer';
 import { translate, useLanguage, format } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CanvasStudio } from '../components/Canvas';
 import {
-  Avatar, Btn, Card, Chip, Eyebrow, IconBtn, Input, Muted, ProgressBar, RoomExitButton, Screen, Sheet, Tap, Text, Title, useToast,
+  Avatar, Btn, Card, Chip, Eyebrow, IconBtn, Input, Muted, Screen, Sheet, Tap, Text, Title, useToast,
 } from '../components/ui';
 import { useNow } from '../hooks/useNow';
 import { api } from '../lib/api';
 import { avatarFor } from '../lib/art';
 import { effNow, secondsLeft } from '../lib/selectors';
 import { soundFx } from '../lib/soundEffects';
-import { alpha, colors, gradients, teamColor, teamName } from '../lib/theme';
+import { alpha, colors, teamColor } from '../lib/theme';
 import type { Ctx } from '../lib/types';
 
 /**
@@ -40,14 +42,12 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
 
   const tColor = teamColor(me.team_side);
   const secs = Math.ceil(Math.max(0, left));
-  const isUrgent = secs <= 10;
   const previousSecond = useRef(secs);
   useEffect(() => {
     if (secs !== previousSecond.current && secs > 0 && secs <= 5) soundFx.countdown(secs);
     if (secs === 0 && previousSecond.current > 0) soundFx.timeUp();
     previousSecond.current = secs;
   }, [secs]);
-  const progressPct = Math.max(0, Math.min(1, left / 75));
 
   const isMyTeamReady = me.team_side === 'A' ? !!data.room.building_ready_a : !!data.room.building_ready_b;
   const readyCount = (data.room.building_ready_a ? 1 : 0) + (data.room.building_ready_b ? 1 : 0);
@@ -56,51 +56,25 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
     fn().catch((e) => show((e as Error).message, 'error'));
 
   return (
-    <Screen>
+    <Screen active>
+      <PlayHeader ctx={ctx} left={left} label={translate("Takım atölyesi")}
+        instructions={translate("Mimar parçaları yerleştirir. Diğer oyuncular öneride bulunur. İki takım hazır olunca yaratıklar oylanır.")}
+        onPause={() => { void guard(() => api.togglePause(data.room.id)); }} />
+      <Btn title={translate("Takım Ayarları")} size="sm" tone="ghost" onPress={()=>setOpen(true)} />
       <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false} scrollEnabled={!draggingPiece}>
-      {/* ================= ÜST BAŞLIK & BİLGİ ALANI ================= */}
-      <View style={s.header}>
-        <View style={s.headerLeft}>
-          <Eyebrow live color={colors.mint} dot={colors.mint}>{translate("Canlı inşa evresi")}</Eyebrow>
-          <Title size={30}>{translate("İnşa Zamanı")}</Title>
-          <View style={s.badgesRow}>
-            <Chip color={tColor} icon="shield" label={teamName(me.team_side)} />
-            <View style={s.architectChip}>
-              <Avatar source={avatarFor(architect?.nickname, architect?.avatar_id)} size={22} ring={colors.magenta} glow={false} />
-              <Text style={s.architectLabel}>
-                 {translate("Mimar:")}{' '}
-                <Text style={s.architectValue}>{architect?.nickname ?? '—'}</Text>
-                {me.is_architect && <Text style={s.architectSelf}>{translate(" (Sen)")}</Text>}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <RoomExitButton onExit={ctx.exitRoom} />
-          <IconBtn icon="settings-sharp" onPress={() => setOpen(true)} size={48} />
-        </View>
+      <View style={{gap:12, marginBottom:16}}>
+        <Title size={30}>{translate("Yaratığını geliştir")}</Title>
+        <Text style={{color:colors.textSoft,fontSize:16,lineHeight:24}}>
+          {isArchitect ? translate("Mimarsın. Kazandığınız parçaları yaratığa yerleştir.")
+            : format("Mimarınız {0} parçaları yerleştiriyor. Ona nereye koymasını öner.", architect?.nickname ?? translate("Mimar"))}
+        </Text>
+      </View>
+      {/* ================= TUVAL / STÜDYO ALANI ================= */}
+      <View style={s.canvasContainer}>
+        <CanvasStudio ctx={ctx} size={size} onDraggingChange={setDraggingPiece} />
       </View>
 
-      {/* ================= SÜRE KARTI ================= */}
-      <Card accent={isUrgent ? colors.red : tColor} style={s.timerCard}>
-        <View style={s.timerHeader}>
-          <View style={s.timerLabelGroup}>
-            <Ionicons name={isUrgent ? 'alarm' : 'timer-outline'} size={18} color={isUrgent ? colors.red : tColor} />
-            <Text style={s.timerLabel}>{translate("KALAN SÜRE")}</Text>
-          </View>
-          <View style={s.timeBadge}>
-            <Text display style={[s.timeValue, { color: isUrgent ? colors.red : colors.text }]}>{secs}</Text>
-            <Text style={s.timeUnit}>{translate("sn")}</Text>
-          </View>
-        </View>
-        <ProgressBar
-          pct={progressPct}
-          colors={isUrgent ? gradients.danger : [alpha(tColor, 0.85), tColor]}
-          height={9}
-          duration={1000}
-        />
-      </Card>
-
+      </ScrollView>
       {/* ================= HAZIRLIK BUTONU (Yalnızca Mimar) ================= */}
       <View style={s.readySection}>
         {isArchitect ? (
@@ -147,13 +121,7 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
         )}
       </View>
 
-      {/* ================= TUVAL / STÜDYO ALANI ================= */}
-      {me.is_captain&&<Btn title={translate("Mimarı Seç / Değiştir")} icon="construct" onPress={()=>setOpen(true)} style={{marginBottom:12}}/>}
-      <View style={s.canvasContainer}>
-        <CanvasStudio ctx={ctx} size={size} onDraggingChange={setDraggingPiece} />
-      </View>
 
-      </ScrollView>
 
       {/* ================= TAKIM AYARLARI ================= */}
       <Sheet visible={open} onClose={() => setOpen(false)}>
@@ -165,6 +133,7 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
           <IconBtn icon="close" onPress={() => setOpen(false)} size={40} />
         </View>
 
+        <CaptainTransfer ctx={ctx} />
         {/* Yaratık Adı & Özel Gücü Kartı */}
         {me.is_captain ? (
           <Card style={{ gap: 12 }}>
@@ -295,7 +264,7 @@ const s = StyleSheet.create({
   timeValue: { fontSize: 26, fontWeight: '900', lineHeight: 28 },
   timeUnit: { color: colors.muted, fontSize: 12, fontWeight: '600' },
 
-  readySection: { marginBottom: 20, minHeight: 66, zIndex: 1 },
+  readySection: { paddingTop: 10, marginBottom: 6, zIndex: 1 },
   canvasContainer: { alignItems: 'center', paddingTop: 12, zIndex: 0 },
 
   sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

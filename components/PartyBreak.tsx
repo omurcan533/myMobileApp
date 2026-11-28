@@ -6,7 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {api} from '../lib/api';
 import {PARTY_MISSIONS} from '../lib/partyMissions';
 // import {UcubeCourt} from './UcubeCourt'; // Ucube Mahkemesi şimdilik devre dışı.
-import {Btn,Card,Muted,Text,Title} from './ui';
+import {Btn,Card,Muted,Sheet,Text,Title} from './ui';
 import type {Player} from '../lib/types';
 const UCUBE_QUESTIONS=[
  'Kim gizlice ünlü olsa ilk gün viral olup rezil olur?',
@@ -33,8 +33,9 @@ const TASKS=[
 ];
 // Ucube Mahkemesi şimdilik menüde gösterilmiyor.
 const EVENTS=[['challenge','Şanslı Kişi'],['first_word','İlk Aklına Gelen'],['age_guess','Yaş Tahmini'],['eye_duel','Göz Göze Düello'],['who_is_ucube','Kim Daha Ucube?']] as const;
-export function PartyBreak({roomId,players,myId,isHost,canStart,autoOffer=true}:{roomId:string;players:Player[];myId:string;isHost:boolean;canStart:boolean;autoOffer?:boolean}){
+export function PartyBreak({roomId,players,myId,isHost,canStart,autoOffer=true,compact=false}:{roomId:string;players:Player[];myId:string;isHost:boolean;canStart:boolean;autoOffer?:boolean;compact?:boolean}){
 const insets=useSafeAreaInsets();
+const [compactOpen,setCompactOpen]=useState(false);
 const [breakPanel,setBreakPanel]=useState<{roomId:string;open:boolean}|null>(null);
 useEffect(()=>{
  if(!canStart||!isHost||!autoOffer)return;
@@ -104,6 +105,19 @@ const secretCard=mission?(missionOpen ?
   <Text style={{color:'#D4B8FF',fontSize:12,fontWeight:'900'}}>{mission.status==='done'?'✓':mission.status==='skipped'?'—':'🔒'}</Text>
  </Pressable>
 ):null;
+if(compact&&!event)return hasMission||(canStart&&isHost) ? <View>
+ <Btn title={translate("Görevler ve eğlence molası")} tone="ghost" size="sm" onPress={()=>setCompactOpen(true)}/>
+ <Sheet visible={compactOpen} onClose={()=>setCompactOpen(false)}>
+  {secretCard}
+  {canStart&&isHost&&<View style={{gap:8}}>
+   <Title size={20}>{translate("🎉 Eğlence Molası")}</Title>
+   {EVENTS.map(([kind,label])=><Btn key={kind} title={translate(label)} tone="ghost"
+    disabled={busy||(kind==='eye_duel'&&players.length%2!==0)} onPress={()=>{void start(kind);}}/>)}
+  </View>}
+  {!!error&&<Muted>{error}</Muted>}
+  <Btn title={translate("Oyuna Dön")} tone="ghost" onPress={()=>setCompactOpen(false)}/>
+ </Sheet>
+</View> : null;
 if(!event&&(!canStart||!isHost||(autoOffer&&breakPanel?.roomId!==roomId)))return secretCard;
 if(!event&&!breakPanel?.open)return <View pointerEvents="box-none" style={{gap:8}}>
  {secretCard}

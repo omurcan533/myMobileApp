@@ -51,14 +51,14 @@ test('a saved name bypasses onboarding after storage hydration',async()=>{
  const h=mount('../screens/Home.tsx',homeProps,{saved:'  Ömür  ',appearance:'normal'});h.render();await flush();const tree=h.render();
  assert.equal(nodes(tree,'NicknameStep').length,0);assert.ok(nodes(tree,'Input').some(n=>n.props.value==='Ömür'));
 });
-test('new users open Simple with Public Rooms selected and can edit their saved name in Profile',async()=>{
+test('new users see clear room actions and can edit their saved name in Profile',async()=>{
  const h=mount('../screens/Home.tsx',homeProps,{saved:'Ömür'});
  h.render();await flush();
  const home=h.render();
  assert.equal(nodes(home,'NicknameStep').length,0);
  assert.equal(nodes(home,'Input').length,0);
- assert.equal(nodes(home,'BlurView').length,1);
- assert.equal(nodes(home,'Pressable').find(node=>node.props.accessibilityLabel==='publicRooms')?.props['aria-expanded'],true);
+ assert.ok(nodes(home,'Btn').some(node=>node.props.title==='Arkadaşlarınla oda kur'));
+ assert.ok(nodes(home,'Btn').some(node=>node.props.title==='Oda koduyla katıl'));
  nodes(home,'TabBar')[0].props.onChange('profile');
  const input=nodes(h.render(),'Input').find(node=>node.props.accessibilityLabel==='nickname');
  assert.equal(input?.props.value,'Ömür');
@@ -66,13 +66,14 @@ test('new users open Simple with Public Rooms selected and can edit their saved 
  nodes(h.render(),'Input').find(node=>node.props.accessibilityLabel==='nickname').props.onBlur();
  assert.deepEqual(h.writes,[['nickname','Deniz']]);
 });
-test('the header appearance shortcut switches both ways and saves the same preference as Profile',async()=>{
+test('the appearance controls switch both ways and persist the same preference from Profile',async()=>{
  const h=mount('../screens/Home.tsx',homeProps,{saved:'Ömür',appearance:'normal'});
  h.render();await flush();
  const shortcut=label=>nodes(h.render(),'Tap').find(node=>node.props.accessibilityLabel===label);
  assert.equal(nodes(shortcut('Normal görünüme geç'),'Text')[0].props.children[0],'Normal');
  shortcut('Normal görünüme geç').props.onPress();await flush();
- assert.equal(nodes(h.render(),'BlurView').length,1);
+ assert.ok(nodes(h.render(),'Btn').some(node=>node.props.title==='Arkadaşlarınla oda kur'));
+ nodes(h.render(),'TabBar')[0].props.onChange('profile');
  assert.equal(nodes(shortcut('Detaylı görünüme geç'),'Text')[0].props.children[0],'Detaylı');
  shortcut('Detaylı görünüme geç').props.onPress();await flush();
  assert.equal(nodes(h.render(),'BlurView').length,0);

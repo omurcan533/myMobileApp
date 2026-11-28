@@ -1,12 +1,11 @@
 import { translate, useLanguage, format } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import {
-  Avatar, Btn, Card, Chip, Eyebrow, IconBtn, Muted, Pulse, ProgressBar, Reveal, Screen, SwipeTabGroup, swipeTabIconScale, swipeTabTint, Tap, Text, Title, useToast,
+  Avatar, Btn, Card, Chip, Eyebrow, IconBtn, Muted, Pulse, ProgressBar, Reveal, Screen, Sheet, Tap, Text, Title, useToast,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { FriendFactsLobby } from '../components/FriendFactsLobby';
@@ -17,16 +16,6 @@ import { GAME_TITLE, HOME_APPEARANCE_KEY, readHomeAppearance, type HomeAppearanc
 
 const MAX_PLAYERS = 12;
 const MIN_SLOTS = 4;
-const RAIL_WIDTH = 76;
-const RAIL_GAP = 9;
-const RAIL_TOP_MARGIN = 14;
-const LOBBY_PANELS = [
-  { key: 'invite', label: 'Davet', icon: 'ticket-outline' },
-  { key: 'players', label: 'Oyuncular', icon: 'people-outline' },
-  { key: 'games', label: 'Oyunlar', icon: 'game-controller-outline' },
-  { key: 'settings', label: 'Ayarlar', icon: 'options-outline' },
-] as const;
-type LobbyPanel = typeof LOBBY_PANELS[number]['key'];
 const getGameStyles = () => [
   { id: 'anagram', name: translate("Harf Bulmacası"), description: translate("Kelimeleri çöz, parçaları kazan"), icon: 'text' },
   { id: 'riddle', name: translate("Bilmece"), description: translate("Takımca düşün, doğru cevabı bul"), icon: 'bulb' },
@@ -85,7 +74,6 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
     try {
       await AsyncStorage.setItem(HOME_APPEARANCE_KEY, next);
       if (next === 'simple') {
-        setPanel('games');
         scrollRef.current?.scrollTo({ y: 0, animated: false });
       }
       setAppearance(next);
@@ -102,7 +90,10 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const [editedGames, setDraftGames] = useState<string[]>(() => [...selectedGames]);
   const [editingGames, setEditingGames] = useState(false);
   const gamesLocked = room.selected_games_locked === true;
-  const [panel, setPanel] = useState<LobbyPanel>('games');
+  const [gamesExpanded, setGamesExpanded] = useState(false);
+  const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [managePlayers, setManagePlayers] = useState(false);
   const canEditGames = room.mode === 'custom' && me.is_host && (!gamesLocked || editingGames) && !savingGames && !busy;
 
   // Locked selections come straight from the server; edits remain local until saved.
@@ -364,7 +355,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const startAction = (
     me.is_host ? (
         <Btn
-          title={canStart ? translate("Takımları Belirle") : translate("En az 2 kişi gerekli")}
+          title={canStart ? translate("Başlayalım") : translate("En az 2 kişi gerekli")}
           icon={canStart ? 'people' : 'hourglass'}
           disabled={!canStart || savingGames || (room.mode === 'custom' && !gamesLocked) || (factsEnabled && (!factsReady || !factsReviewed))}
           loading={busy}
@@ -402,37 +393,53 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
           <Text style={s.normalViewLabel}>{translate("Normal görünüme geç")}</Text>
         </Pressable>
       )}
-      <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={{flex:1,minHeight:0}} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         {simple ? <>
-          <View style={s.simpleHeader}>
-            <View style={s.simpleHeaderTitle}>
-              <Eyebrow color={colors.mint}>{translate(GAME_TITLE)}</Eyebrow>
-              <Title size={32}>{translate("Bekleme odası")}</Title>
-            </View>
-            <View style={s.countBadge}>
-              <Text display style={s.countText}>{players.length}</Text>
-              <Text style={s.countMax}>/{MAX_PLAYERS}</Text>
-            </View>
+          <View style={s.welcomeHeader}>
+            <Text style={s.welcomeEyebrow}>{translate("Bekleme odası")}</Text>
+            <IconBtn icon="ellipsis-horizontal" accessibilityLabel={translate("Oda menüsü")} onPress={()=>{setManagePlayers(false);setMenuOpen(true);}} />
           </View>
-          <CompactLobbyPanel
-            panel={panel}
-            onChange={setPanel}
-            onNormalPress={() => { void changeAppearance(); }}
-            savingAppearance={savingAppearance}
-            footer={startAction}
-          >
-            {panel === 'invite' && <>
-              <Text display style={s.compactCode}>{room.code}</Text>
-              <Btn title={translate("Arkadaşlarına Gönder")} tone="ghost" icon="share-social" size="md" onPress={share} />
-            </>}
-            {panel === 'players' && playersPanel}
-            {panel === 'games' && gamesPanel}
-            {panel === 'settings' && settingsPanel}
-          </CompactLobbyPanel>
+          <View style={{gap:10}}>
+            <Title size={32}>{translate("Herkes burada mı?")}</Title>
+            <Muted>{translate("Kodu arkadaşlarınla paylaş.")}</Muted>
+          </View>
+          <Card style={{gap:16}}>
+            <View style={s.inviteCodeRow}>
+              <Text display style={s.inviteCode}>{room.code}</Text>
+              <Pressable accessibilityRole="button" onPress={share} style={s.inviteLink}>
+                <Ionicons name="share-outline" size={19} color={colors.mint} />
+                <Text style={s.inviteLinkText}>{translate("Davet et")}</Text>
+              </Pressable>
+            </View>
+            <View style={s.inviteDivider} />
+            <View style={s.playersHead}>
+              <Text style={s.playerCountLabel}>{format("{0} oyuncu", players.length)}</Text>
+              <Muted numberOfLines={1} style={s.hostNickname}>{translate("Kurucu:")} {players.find(player=>player.is_host)?.nickname}</Muted>
+            </View>
+            <View style={s.welcomePlayerGrid}>
+              {players.map(player=><View key={player.id} style={s.welcomePlayer}>
+                <Avatar source={avatarFor(player.nickname,player.avatar_id)} size={38} ring={player.id===me.id?colors.mint:colors.borderLight} glow={false} />
+                <View style={{flex:1,minWidth:0,gap:3}}>
+                  <Text numberOfLines={1} style={s.welcomePlayerName}>{player.nickname}</Text>
+                  {(player.id===me.id||player.is_host)&&<Text style={s.welcomePlayerRole}>{player.id===me.id?translate("Sen"):translate("Kurucu")}</Text>}
+                </View>
+              </View>)}
+            </View>
+          </Card>
+          <Pressable accessibilityRole="button" accessibilityState={{expanded:gamesExpanded}}
+            onPress={()=>setGamesExpanded(value=>!value)} style={s.expandRow}>
+            <Text style={s.expandLabel}>{translate("Oyun seçimi")} · {room.mode==='quick'?translate("Kısa maç"):room.mode==='standard'?translate("Standart"):room.mode==='long'?translate("Epik"):translate("Özel")}</Text>
+            <Ionicons name={gamesExpanded?'chevron-up':'chevron-down'} size={18} color={colors.muted}/>
+          </Pressable>
+          {gamesExpanded&&gamesPanel}
+          {room.mode==='custom'&&!gamesLocked&&!gamesExpanded&&<Btn title={translate("Oyun seçimini tamamla")} tone="ghost" size="md" onPress={()=>setGamesExpanded(true)}/>}
+          <Pressable accessibilityRole="button" accessibilityState={{expanded:settingsExpanded}}
+            onPress={()=>setSettingsExpanded(value=>!value)} style={s.expandRow}>
+            <Text style={s.expandLabel}>{translate("Oda ayarları")}</Text>
+            <Ionicons name={settingsExpanded?'chevron-up':'chevron-down'} size={18} color={colors.muted}/>
+          </Pressable>
+          {settingsExpanded&&settingsPanel}
           {personalQuestions}
-          <View style={s.lobbyExitActions} testID="lobby-exit-actions">
-            {exitActions}
-          </View>
         </> : <>
           {playersPanel}
           {gamesPanel}
@@ -445,171 +452,77 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
           </Reveal>
         </>}
       </ScrollView>
-      <Modal visible={!!kickTarget} transparent animationType="fade" onRequestClose={() => { if (!kickingId) setKickTarget(null); }}>
-        <View style={s.kickOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => { if (!kickingId) setKickTarget(null); }} />
-          <View style={s.kickDialog}>
+      {simple&&<View style={s.welcomeStart}>
+        <Muted style={{textAlign:'center'}}>{translate("Başlayınca takımın ve görevin gösterilecek.")}</Muted>
+        {startAction}
+      </View>}
+      <Sheet visible={menuOpen || !!kickTarget || closeConfirm} onClose={()=>{
+        if(busy||kickingId)return;
+        setMenuOpen(false);
+        setKickTarget(null);
+        setCloseConfirm(false);
+      }}>
+        {kickTarget ? (
+          <View style={{gap:12}}>
             <Title size={22}>{translate("Oyuncuyu Çıkar")}</Title>
-            <Muted>{kickTarget?.nickname}: {translate('adlı oyuncuyu odadan çıkarmak istediğinize emin misiniz?')}</Muted>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <View style={{ flex: 1 }}><Btn title={translate("Vazgeç")} tone="ghost" disabled={!!kickingId} onPress={() => setKickTarget(null)} /></View>
-              <View style={{ flex: 1 }}><Btn title={translate("Odadan Çıkar")} icon="person-remove-outline" tone="danger" loading={!!kickingId} disabled={!!kickingId} onPress={executeKick} /></View>
-            </View>
+            <Muted>{kickTarget.nickname}: {translate('adlı oyuncuyu odadan çıkarmak istediğinize emin misiniz?')}</Muted>
+            <Btn title={translate("Odadan Çıkar")} icon="person-remove-outline" tone="danger"
+              loading={!!kickingId} disabled={!!kickingId} onPress={executeKick} />
+            <Btn title={translate("Vazgeç")} tone="ghost" disabled={!!kickingId} onPress={()=>setKickTarget(null)} />
           </View>
-        </View>
-      </Modal>
-      <Modal visible={closeConfirm} transparent animationType="fade" onRequestClose={() => { if (!busy) setCloseConfirm(false); }}>
-        <View style={s.kickOverlay}><View style={s.kickDialog}>
-          <Title size={22}>{translate("Odayı kapat?")}</Title><Muted>{translate("Odadaki herkes ana ekrana döner. Bu oda koduyla tekrar katılınamaz.")}</Muted>
-          <Btn title={translate("Vazgeç")} tone="ghost" disabled={busy} onPress={() => setCloseConfirm(false)} />
-          <Btn title={translate("Odayı Kapat")} tone="danger" loading={busy} onPress={async () => { if (busy) return; setBusy(true); try { await api.closeRoom(room.id); ctx.onLeave(); } catch (error) { show((error as Error).message, 'error'); } finally { setBusy(false); } }} />
-        </View></View>
-      </Modal>
+        ) : closeConfirm ? (
+          <View style={{gap:12}}>
+            <Title size={22}>{translate("Odayı kapat?")}</Title>
+            <Muted>{translate("Odadaki herkes ana ekrana döner. Bu oda koduyla tekrar katılınamaz.")}</Muted>
+            <Btn title={translate("Odayı Kapat")} tone="danger" disabled={busy} loading={busy}
+              onPress={async()=>{
+                if(busy)return;
+                setBusy(true);
+                try{await api.closeRoom(room.id);ctx.onLeave();}
+                catch(error){show((error as Error).message,'error');}
+                finally{setBusy(false);}
+              }} />
+            <Btn title={translate("Vazgeç")} tone="ghost" disabled={busy} onPress={()=>setCloseConfirm(false)} />
+          </View>
+        ) : (
+          <>
+            <Title size={23}>{translate("Oda menüsü")}</Title>
+            {me.is_host&&<Btn title={translate("Oyuncuları yönet")} tone="ghost" icon="people-outline" onPress={()=>setManagePlayers(value=>!value)} />}
+            {managePlayers&&playersPanel}
+            <Btn title={simple?translate("Detaylı görünüme geç"):translate("Normal görünüme geç")} tone="ghost"
+              disabled={savingAppearance} onPress={()=>{setMenuOpen(false);void changeAppearance();}} />
+            <View style={s.lobbyExitActions} testID="lobby-exit-actions">{exitActions}</View>
+          </>
+        )}
+      </Sheet>
       {toast}
     </Screen>
   );
 }
 
-function CompactLobbyPanel({ panel, onChange, onNormalPress, savingAppearance, footer, children }: {
-  panel: LobbyPanel;
-  onChange: (panel: LobbyPanel) => void;
-  onNormalPress: () => void;
-  savingAppearance: boolean;
-  footer: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
-  const [railHeight, setRailHeight] = useState(228);
-  const [bodyTop, setBodyTop] = useState(98);
-  const left = width - RAIL_WIDTH - RAIL_GAP;
-  const railTop = bodyTop + RAIL_TOP_MARGIN;
-  const railBottom = railTop + railHeight;
-  const upperShoulder = railTop - RAIL_GAP;
-  const lowerShoulder = railBottom + RAIL_GAP;
-  const path = width > RAIL_WIDTH + 60 && upperShoulder >= 34 && height - lowerShoulder >= 38
-    ? [
-      'M 20 1', `H ${width - 20} Q ${width - 1} 1 ${width - 1} 20`,
-      `V ${upperShoulder - 15} Q ${width - 1} ${upperShoulder} ${width - 17} ${upperShoulder}`,
-      `H ${left + 15} Q ${left} ${upperShoulder} ${left} ${upperShoulder + 15}`,
-      `V ${lowerShoulder - 15} Q ${left} ${lowerShoulder} ${left + 15} ${lowerShoulder}`,
-      `H ${width - 17} Q ${width - 1} ${lowerShoulder} ${width - 1} ${lowerShoulder + 15}`,
-      `V ${height - 20} Q ${width - 1} ${height - 1} ${width - 20} ${height - 1}`,
-      `H 20 Q 1 ${height - 1} 1 ${height - 20} V 20 Q 1 1 20 1 Z`,
-    ].join(' ')
-    : null;
-
-  return (
-    <View
-      testID="compact-lobby-panel"
-      onLayout={({ nativeEvent: { layout } }) => setSize(previous =>
-        previous.width === layout.width && previous.height === layout.height
-          ? previous : { width: layout.width, height: layout.height }
-      )}
-    >
-      {path && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width={width} height={height} accessible={false}>
-          <Defs>
-            <SvgGradient id="lobbyPanelFill" x1="0%" y1="0%" x2="90%" y2="100%">
-              <Stop offset="0%" stopColor="#30465D" />
-              <Stop offset="48%" stopColor="#23344E" />
-              <Stop offset="100%" stopColor="#17243B" />
-            </SvgGradient>
-          </Defs>
-          <Path d={path} fill="url(#lobbyPanelFill)" stroke="#536984" strokeWidth={1.4} />
-        </Svg>
-      </View>}
-      <View style={s.compactHeading}>
-        <View style={s.compactHeadingRow}>
-          <View style={s.compactHeadingTitle}>
-            <Title size={23}>{panel === 'invite' ? translate("Katılım kodu") : translate(LOBBY_PANELS.find(item => item.key === panel)!.label)}</Title>
-          </View>
-          <Pressable
-            testID="lobby-normal-view"
-            accessibilityRole="button"
-            disabled={savingAppearance}
-            onPress={onNormalPress}
-            style={({ pressed }) => [s.normalViewLink, (pressed || savingAppearance) && s.normalViewLinkPressed]}
-          >
-            <Text style={s.normalViewLabel}>{translate("Detaylı görünüme geç")}</Text>
-          </Pressable>
-        </View>
-        {panel === 'invite' && <Muted>{translate("Arkadaşların bu kodla odaya katılabilir.")}</Muted>}
-      </View>
-      <View style={s.compactBody} onLayout={({ nativeEvent }) => setBodyTop(nativeEvent.layout.y)}>
-        <View style={[s.compactContent, panel !== 'invite' && s.expandedCompactContent]}>
-          <ScrollView
-            key={panel}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            style={s.compactDetails}
-            contentContainerStyle={s.compactDetailsContent}
-          >
-            {children}
-          </ScrollView>
-        </View>
-        <View style={s.compactRailWrap} onLayout={({ nativeEvent }) => setRailHeight(nativeEvent.layout.height)}>
-          <SwipeTabGroup axis="vertical" testID="lobby-right-menu" style={s.compactRail} onSwipe={index => {
-            const item = LOBBY_PANELS[index];
-            if (item) onChange(item.key);
-          }}>
-            {(recordLayout, preview) => LOBBY_PANELS.map(({ key, label, icon }, index) => {
-              const selected = panel === key;
-              const ink = preview
-                ? swipeTabTint(colors.textSoft, colors.mint, preview.position, index)
-                : selected ? colors.mint : colors.textSoft;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  aria-selected={selected}
-                  onPress={() => onChange(key)}
-                  onLayout={event => recordLayout(index, event)}
-                  style={s.compactRailButton}
-                >
-                  {({ pressed }) => <>
-                    {selected && <View pointerEvents="none" style={s.compactRailSelected} />}
-                    <Ionicons name={icon} size={18} color={ink} style={{ transform: [{ scale: swipeTabIconScale(preview?.position ?? (pressed ? index : null), index) }] }} />
-                    <Text style={[s.compactRailLabel, { color: ink }]}>{translate(label)}</Text>
-                  </>}
-                </Pressable>
-              );
-            })}
-          </SwipeTabGroup>
-        </View>
-      </View>
-      <View style={s.compactFooter}>
-        {footer}
-      </View>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
-  kickOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.76)', justifyContent: 'center', padding: 22 },
-  kickDialog: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderLight, borderRadius: 20, padding: 20, gap: 12 },
   scroll: { gap: 16, paddingBottom: 30, paddingTop: 6 },
+  welcomeHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},
+  welcomeEyebrow: {color:colors.muted,fontSize:13},
+  inviteCodeRow: {flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
+  inviteCode: {fontSize:32,letterSpacing:4,color:colors.text},
+  inviteLink: {flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingHorizontal:4},
+  inviteLinkText: {color:colors.mint,fontSize:13,fontWeight:'700'},
+  inviteDivider: {height:1,backgroundColor:colors.border},
+  playerCountLabel: {color:colors.text,fontWeight:'700',flexShrink:0},
+  hostNickname: {flex:1,minWidth:0,textAlign:'right',marginLeft:8},
+  welcomePlayerGrid: {flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:8},
+  welcomePlayer: {width:'48%',flexGrow:1,flexBasis:'44%',flexDirection:'row',alignItems:'center',gap:7,paddingVertical:6,minWidth:0},
+  welcomePlayerName: {fontSize:13,color:colors.text},
+  welcomePlayerRole: {fontSize:11,color:colors.muted},
+  expandRow: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:8,minHeight:44},
+  expandLabel: {color:colors.textSoft,fontSize:14,flex:1},
+  welcomeStart: {gap:12,paddingTop:10,paddingBottom:8},
   lobbyExitActions: { gap: 12 },
-  simpleHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8 },
-  simpleHeaderTitle: { flex: 1, gap: 5 },
-  compactHeading: { paddingHorizontal: 15, paddingTop: 16, paddingBottom: 14, minHeight: 98, gap: 5 },
-  compactHeadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  compactHeadingTitle: { flex: 1, minWidth: 0 },
   normalViewLink: { minHeight: 44, maxWidth: '48%', justifyContent: 'center' },
   simpleViewLink: { alignSelf: 'flex-end' },
   normalViewLinkPressed: { opacity: 0.65 },
   normalViewLabel: { color: colors.mint, fontSize: 12, fontWeight: '700', textAlign: 'right' },
-  compactBody: { flexDirection: 'row', alignItems: 'flex-start', gap: RAIL_GAP },
-  compactContent: { flex: 1, minWidth: 0, minHeight: 228, paddingHorizontal: 12, paddingBottom: 8 },
-  expandedCompactContent: { minHeight: 330 },
-  compactDetails: { maxHeight: 322 },
-  compactFooter: { minHeight: 78, paddingHorizontal: 14, paddingTop: 20, paddingBottom: 13, alignItems: 'flex-end', justifyContent: 'flex-end' },
-  compactDetailsContent: { gap: 10, paddingVertical: 2 },
-  compactRailWrap: { width: RAIL_WIDTH, flexShrink: 0, marginTop: RAIL_TOP_MARGIN },
-  compactRail: { padding: 4, borderWidth: 1, borderColor: '#526884', borderRadius: 23, backgroundColor: '#22344F' },
-  compactRailButton: { minHeight: 54, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, paddingVertical: 5, gap: 4 },
-  compactRailSelected: { ...StyleSheet.absoluteFill, borderRadius: 17, backgroundColor: '#39576C' },
-  compactRailLabel: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  compactCode: { fontSize: 43, letterSpacing: 5, color: colors.mint, fontWeight: '900' },
   compactPlayer: { width: '48%', paddingVertical: 8 },
   compactGrid: { gap: 0, rowGap: 7, justifyContent: 'space-between' },
   compactGame: { width: '100%', minHeight: 44 },

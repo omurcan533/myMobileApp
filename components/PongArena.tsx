@@ -83,10 +83,10 @@ export const PongArena=memo(function PongArena({state,width,height,playing,mySid
   <View style={[styles.circle,{left:width/2-25,top:height/2-25}]} />
   {mySide && <View pointerEvents="none" style={[
     styles.controlledEdge,
-    mySide==='A' ? {left:0,backgroundColor:alpha(colors.cyan,0.18)} : {right:0,backgroundColor:alpha(colors.gold,0.18)},
+    mySide==='A' ? {left:0,backgroundColor:alpha(colors.teamA,0.18)} : {right:0,backgroundColor:alpha(colors.teamB,0.18)},
   ]} />}
-  <Animated.View style={[styles.paddle,{left:8,height:paddleHeight,backgroundColor:colors.cyan,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
-  <Animated.View style={[styles.paddle,{right:8,height:paddleHeight,backgroundColor:colors.gold,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{left:8,height:paddleHeight,backgroundColor:colors.teamA,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{right:8,height:paddleHeight,backgroundColor:colors.teamB,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
   <Animated.View style={[styles.ball,{transform:[{translateX:ballX},{translateY:ballY}]}]} />
  </View>;
 });

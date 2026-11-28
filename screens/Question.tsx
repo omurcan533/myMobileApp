@@ -1,27 +1,27 @@
-import { GameInstructions } from '../components/GameInstructions';
+import { GamePreparation } from '../components/GamePreparation';
+import { RoundOutcome } from '../components/RoundOutcome';
+import { CountdownOverlay } from '../components/CountdownOverlay';
 import { translate, useLanguage, format } from '../lib/i18n';
 import React, { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import {PlayHeader,PlayArea} from '../components/PlayHeader';
 import { Scoreboard } from '../components/Scoreboard';
-import {NextShortcut,useNextShortcut} from '../components/NextShortcut';
+import {useNextShortcut} from '../components/NextShortcut';
 import {
-  Btn, Card, Chip, CoinPill, Eyebrow, IconName, Input, Muted, Pulse, Screen, Sheet, Tap, Title, Text, useToast,
+  Btn, Card, Chip, CoinPill, Eyebrow, Input, Muted, Screen, Sheet, Tap, Title, Text, useToast,
 } from '../components/ui';
 import { useNow } from '../hooks/useNow';
 import { api } from '../lib/api';
-import { currentRound, effNow, secondsLeft, totalQuestionsForRoom } from '../lib/selectors';
-import { alpha, colors, gradients, teamColor, teamName, tierLabel } from '../lib/theme';
+import { currentRound, effNow, secondsLeft } from '../lib/selectors';
+import { alpha, colors, gradients, teamColor, teamName } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
 import { haptic } from '../lib/haptics';
-import type { Answer, Ctx, Round, Tier } from '../lib/types';
+import type { Answer, Ctx, Round } from '../lib/types';
 
 const answerSeconds = (answer: Answer, round: Round) =>
   ((answer.elapsed_ms ?? Math.max(0, Date.parse(answer.created_at) - Date.parse(round.opens_at ?? answer.created_at))) / 1000).toFixed(2);
-
-const TIER_COLOR: Record<Tier, string> = { base: colors.cyan, body: colors.violet, roof: colors.magenta };
 
 export function QuestionScreen({ ctx }: { ctx: Ctx }) {
   return <QuestionRound key={currentRound(ctx.data.rounds)?.id ?? 'waiting'} ctx={ctx} />;
@@ -33,12 +33,12 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   const { room } = data;
   const now = effNow(room, useNow());
   const round = useMemo(() => currentRound(data.rounds), [data.rounds]);
-  const {anchorRef,viewportRef,measure,show:showShortcut}=useNextShortcut(me.is_host&&round?.status==='resolved',round?.id);
+  const {anchorRef,viewportRef,measure}=useNextShortcut(me.is_host&&round?.status==='resolved',round?.id);
   const advancing=useRef<string|null>(null);
-  const totalQuestions = useMemo(() => totalQuestionsForRoom(room.mode, data.rounds.length), [room.mode, data.rounds.length]);
   const [areaHeight,setAreaHeight]=useState(500);
   const [text, setText] = useState('');
   const [final, setFinal] = useState('');
+  const [showResultDetails, setShowResultDetails] = useState(false);
   const [confirmAnswer, setConfirmAnswer] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
@@ -46,7 +46,6 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 
   const myTeam = data.teams.find((t) => t.side === me.team_side);
   const prize = round ? catalog[round.piece_id] : undefined;
-  const tColor = teamColor(me.team_side);
 
   if (!round) {
     return (
@@ -63,99 +62,32 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 
   const isOpen = round.status === 'open';
   const isPreparing = isOpen && !round.opens_at;
+  const roundTitle = round.kind === 'anagram' ? translate("Harf Bulmacası")
+    : round.kind === 'social' ? translate("Grup Oylaması") : translate("Bilmece");
+  const captainName = data.players.find(player => player.team_side === me.team_side && player.is_captain)?.nickname ?? translate("Kaptan");
+  const task = round.kind === 'anagram'
+    ? translate("Harfleri düzenle. Doğru cevabı ilk gönderen takımına parça kazandırır.")
+    : me.is_captain ? translate("Kaptansın. Takımının cevabını sen gönder.")
+      : format("Fikrini kaptanın {0} oyuncusuna öner.", captainName);
+
   if (isPreparing) {
-    const roundColor = TIER_COLOR[round.tier];
     const instructions = round.kind === 'anagram'
       ? translate("Karışık harfleri çöz ve cevabı en hızlı şekilde yaz. İlk doğru cevap takımına parça kazandırır.")
       : round.kind === 'social'
         ? translate("Oyunculardan birini seçip takımına öner. Kaptan, takımın adına nihai cevabı gönderir.")
         : translate("Tahminini önce takımına öner. Kaptan doğru cevabı gönderir; yanlış cevap parçayı rakibe verir.");
-    const briefingReadyAt = (room.phase_started_at ? Date.parse(room.phase_started_at) : 0) + 5000;
-    const canContinue = now >= briefingReadyAt;
-    const waitSeconds = Math.max(0, Math.ceil((briefingReadyAt - now) / 1000));
-
-    const toggleBriefingPause = async () => {
-      setBusy(true);
-      try {
-        await api.togglePause(room.id);
-      } catch (error) {
-        show((error as Error).message, 'error');
-      } finally {
-        setBusy(false);
-      }
-    };
     const startQuestion = async () => {
-      if (!me.is_host || room.paused || busy || !canContinue) return;
+      if (!me.is_host || room.paused || busy) return;
       setBusy(true);
-      try {
-        await api.confirmBriefing(room.id);
-      } catch (error) {
-        show((error as Error).message, 'error');
-      } finally {
-        setBusy(false);
-      }
+      try { await api.confirmBriefing(room.id); }
+      catch (error) { show((error as Error).message, 'error'); }
+      finally { setBusy(false); }
     };
-
-    return (
-      <Screen>
-        <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{flexGrow:1,paddingBottom:16}} keyboardShouldPersistTaps="handled">
-        <Scoreboard ctx={ctx} />
-        <View style={s.briefingWrap}>
-          <Card accent={roundColor} style={s.briefingCard}>
-            <Eyebrow live color={roundColor} dot={roundColor}>{translate("Soru Başlangıcı")}</Eyebrow>
-            <Title size={26} style={{ textAlign: 'center' }}>{translate("Hazır Olun")}</Title>
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <Chip
-                icon="help-circle"
-                label={`${translate('Soru')} ${round.idx + 1} / ${totalQuestions}`}
-                color={colors.cyan}
-              />
-              <Chip
-                icon={round.kind === 'anagram' ? 'shuffle' : round.kind === 'social' ? 'people' : 'extension-puzzle'}
-                label={round.kind === 'anagram' ? translate("Harfleri Düzenle") : round.kind === 'social' ? translate("Grup Oylaması") : translate("Bilmeceyi Çöz")}
-                color={roundColor}
-              />
-            </View>
-            {prize && (
-              <View style={{ alignItems: 'center', gap: 2, marginVertical: 4 }}>
-                <Text style={{ fontSize: 36 }}>{prize.emoji}</Text>
-                <Text style={{ color: roundColor, fontSize: 13, fontWeight: '700' }}>{translate('Ödül:')} {translate(prize.name_tr)}</Text>
-              </View>
-            )}
-            <GameInstructions key={round.id} text={instructions} color={roundColor} />
-            {me.is_host ? (
-              <Btn
-                title={canContinue ? translate("Devam Et") : `${translate('Devam Et')} · ${waitSeconds} ${translate('sn')}`}
-                icon={canContinue ? 'play' : 'hourglass'}
-                tone={canContinue ? 'success' : 'ghost'}
-                size="lg"
-                loading={busy}
-                disabled={!canContinue || room.paused}
-                onPress={startQuestion}
-                style={{ alignSelf: 'stretch', marginTop: 6 }}
-              />
-            ) : (
-              <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
-                <ActivityIndicator size="small" color={roundColor} />
-                <Muted style={{ textAlign: 'center' }}>{translate('Kurucunun devam etmesi bekleniyor… Devam edilince süre başlayacak.')}</Muted>
-              </View>
-            )}
-          </Card>
-        </View>
-        </ScrollView>
-        {room.paused && (
-          <View style={s.paused}>
-            <View style={s.bigIcon}><Ionicons name="pause" size={40} color={colors.cyan} /></View>
-            <Title size={26}>{translate("Oyun Duraklatıldı")}</Title>
-            <Muted>{translate("Kaptanlar dilediğinde devam ettirebilir.")}</Muted>
-            {me.is_captain && (
-              <Btn title={translate("Devam Et")} icon="play" tone="success" disabled={busy} onPress={toggleBriefingPause} style={{ marginTop: 16, alignSelf: 'stretch' }} />
-            )}
-          </View>
-        )}
-        {toast}
-      </Screen>
-    );
+    return <Screen>
+      <GamePreparation ctx={ctx} stageKey={'round:' + round.id} title={roundTitle}
+        task={task} rules={instructions} busy={busy} disabled={room.paused} onStart={startQuestion} />
+      {toast}
+    </Screen>;
   }
 
   const left = secondsLeft(round.closes_at, now);
@@ -163,10 +95,8 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   const lockedLeft = me.locked_until ? Math.max(0, (Date.parse(me.locked_until) - now) / 1000) : 0;
   const suggestions = data.answers.filter((a) => a.round_id === round.id && a.side === me.team_side && !a.is_final);
   const showHint = isOpen && round.hints.length > 0 && left < total / 2;
-  const tierColor = TIER_COLOR[round.tier as Tier];
   const continueAt = round.resolved_at ? Date.parse(round.resolved_at) + 3000 : 0;
   const continueReady = !isOpen && !!round.resolved_at && now >= continueAt;
-  const continueWait = Math.max(0, Math.ceil((continueAt - now) / 1000));
 
   // ---- Harf kredisi: cevap maskesi + satın alınan harfler ----
   const credits = myTeam?.credits ?? 0;
@@ -178,7 +108,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
     return { ch: r ? r.letter : '', known: !!r, bought: !!r, sep: false };
   });
   const hiddenLeft = slots.filter((x) => !x.known && !x.sep).length;
-  const canBuy = isOpen && !room.paused && credits > 0 && hiddenLeft > 1;
+  const canBuy = isOpen && !!round.opens_at && now >= Date.parse(round.opens_at) && !room.paused && credits > 0 && hiddenLeft > 1;
 
   const buyLetter = () =>
     run(async () => {
@@ -194,7 +124,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 
   const submit = () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || busy || room.paused || (round.opens_at && now < Date.parse(round.opens_at))) return;
     run(async () => {
       const r = await api.submitAnswer(round.id, body);
       setText('');
@@ -233,58 +163,57 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
     return run(async()=>{try{const result=await api.advanceHost(room.id);if(!result.advanced)advancing.current=null}catch(error){advancing.current=null;throw error}});
   };
 
-  const iWon = round.winner_side === me.team_side;
-  const resultColor = round.winner_side ? (iWon ? colors.mint : colors.red) : colors.muted;
-  const resultIcon: IconName = round.winner_side ? (iWon ? 'trophy' : 'sad') : 'alarm';
   const roundAnswers = data.answers
-    .filter((answer) => answer.round_id === round.id)
+    .filter(answer => answer.round_id === round.id)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
-
-  const anagramResult = !isOpen && round.kind === 'anagram' && !!round.winner_side;
-  const winningAnswer = roundAnswers.find(answer => answer.is_final && answer.is_correct && answer.side === round.winner_side);
+  const winningAnswer = roundAnswers.find(answer => answer.is_correct && answer.side === round.winner_side);
+  if (!isOpen) {
+    const reason = winningAnswer
+      ? format("{0} doğru cevabı gönderdi.", data.players.find(player => player.id === winningAnswer.player_id)?.nickname ?? translate("Oyuncu"))
+      : round.winner_side ? translate("Yanlış son cevap nedeniyle parça diğer takıma geçti.")
+        : translate("Süre içinde doğru cevap gelmedi.");
+    return <Screen>
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View ref={anchorRef} collapsable={false} onLayout={measure}>
+          <RoundOutcome ctx={ctx} winner={round.winner_side} reason={reason}
+            reward={format("+{0} puan", {base:1,body:2,roof:3}[round.tier])} prize={prize}
+            nextLabel={translate("Sıradaki aşamaya geç")}
+            onContinue={me.is_host ? continueGame : undefined}
+            disabled={!continueReady || busy || room.paused} busy={busy}>
+            <View style={{gap:6}}>
+              <Text style={s.revealedLabel}>{translate("Doğru Cevap")}</Text>
+              <Text display style={s.revealedText}>{round.revealed_answer}</Text>
+            </View>
+          </RoundOutcome>
+        </View>
+        <Btn title={showResultDetails ? translate("Ayrıntıları gizle") : translate("Gönderilen Cevaplar")} tone="ghost" size="sm" onPress={()=>setShowResultDetails(value=>!value)} />
+        {showResultDetails && <View style={{gap:10}}>
+          {roundAnswers.map(answer=>{
+            const player=data.players.find(item=>item.id===answer.player_id);
+            return <Card key={answer.id} style={{gap:6}}>
+              <Text style={{color:teamColor(answer.side)}}>{player?.nickname ?? translate("Oyuncu")} · {answerSeconds(answer,round)} {translate("sn")}</Text>
+              <Text>{answer.body}</Text>
+            </Card>;
+          })}
+          {!roundAnswers.length && <Muted>{translate("Bu turda kayıtlı cevap bulunmuyor.")}</Muted>}
+          <Scoreboard ctx={ctx}/>
+        </View>}
+      </ScrollView>
+      {toast}
+    </Screen>;
+  }
   return (
     <Screen key={round.id+String(isOpen)} active={isOpen}>
-      {isOpen&&<PlayHeader ctx={ctx} left={left} label={format("Soru {0}/{1}", round.idx+1, totalQuestions)} instructions={translate("Cevabını yazıp gönder. Bilmece ve grup sorularında takımın nihai cevabını kaptan gönderir. Takım kartlarına dokunarak puan, parça ve kredi detaylarını görebilirsin.")} onPause={pause} onJoker={myTeam&&(myTeam.jokers_left??0)>0?joker:undefined} busy={busy}/>}
-      {anagramResult && <View accessibilityLiveRegion="polite" style={{paddingHorizontal:12,paddingBottom:8}}>
-        <Card accent={resultColor} style={{gap:4,padding:12}}>
-          <Title size={22} color={resultColor}>{iWon ? translate("Parça Bizim!") : translate("BU TURU KAYBETTİNİZ")}</Title>
-          <Text style={{color:colors.text}}>{iWon ? translate("Doğru Cevap") : translate("Rakibin cevabı")}</Text>
-          <Text display style={{color:resultColor,fontSize:22}}>{winningAnswer?.body ?? round.revealed_answer}</Text>
-        </Card>
-      </View>}
+      {isOpen&&<PlayHeader ctx={ctx} left={left} label={roundTitle} instructions={translate("Cevabını yazıp gönder. Bilmece ve grup sorularında takımın nihai cevabını kaptan gönderir. Takım kartlarına dokunarak puan, parça ve kredi detaylarını görebilirsin.")} onPause={pause} onJoker={myTeam&&(myTeam.jokers_left??0)>0&&!!round.opens_at&&now>=Date.parse(round.opens_at)&&!room.paused?joker:undefined} busy={busy}/>}
       <KeyboardAvoidingView onLayout={e=>setAreaHeight(e.nativeEvent.layout.height)} style={{ flex: 1,minHeight:0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
        <PlayArea active={isOpen} viewportRef={viewportRef} onLayout={measure}>
         <ScrollView key={round.id+':'+String(isOpen)} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} style={{flex:1,minHeight:0}} contentContainerStyle={[s.scroll,isOpen&&{gap:8,paddingTop:0,paddingBottom:8}]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {!isOpen&&<Scoreboard ctx={ctx} />}
-
-          {/* ================= ROZET & TUR BİLGİSİ ================= */}
-          {!isOpen&&<View style={s.metaRow}>
-            <View style={s.metaLeft}>
-              <Chip color={tColor} icon="shield" label={teamName(me.team_side)} />
-              {me.is_captain && <Chip color={colors.gold} icon="ribbon" label={translate("Kaptan")} />}
-              {me.is_architect && <Chip color={colors.magenta} icon="construct" label={translate("Mimar")} />}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-              <Chip color={colors.cyan} icon="help-circle" label={format("Soru {0} / {1}", round.idx + 1, totalQuestions)} />
-              <Chip color={tierColor} label={tierLabel[round.tier as Tier]} />
-            </View>
-          </View>}
-
+          <View style={s.taskBand}>
+            <Ionicons name={round.kind==='anagram'?'shuffle':me.is_captain?'ribbon':'bulb-outline'} size={20} color={colors.mint}/>
+            <Text style={s.taskText}>{task}</Text>
+          </View>
           {/* ================= SORU KARTI ================= */}
-          <Card accent={tierColor} style={[s.questionCard,isOpen&&{padding:10,gap:8}]}>
-            {!isOpen&&<View style={s.questionHeader}>
-              <Chip
-                color={tierColor}
-                icon={round.kind === 'anagram' ? 'shuffle' : round.kind === 'social' ? 'people' : 'extension-puzzle'}
-                label={round.kind === 'anagram' ? translate("Harfleri Düzenle") : round.kind === 'social' ? translate("Grup Oylaması") : translate("Bilmeceyi Çöz")}
-              />
-              {prize && (
-                <View style={s.prizeTag}>
-                  <Text style={s.prizeEmoji}>{prize.emoji}</Text>
-                  <Text style={s.prizeName}>{translate(prize.name_tr)}</Text>
-                </View>
-              )}
-            </View>}
+          <Card accent={colors.mint} style={[s.questionCard,isOpen&&{padding:10,gap:8}]}>
 
             <View style={{alignSelf:'stretch',alignItems:'center'}}>
             {round.kind === 'anagram' ? (
@@ -354,7 +283,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 
 
           {/* ================= CEVAP GİRİŞİ ================= */}
-          {isOpen ? (
+          {
             round.kind === 'social' ? (
               <View style={{ gap: 12 }}>
                 <Card style={{ gap: 12 }}>
@@ -443,6 +372,35 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
               </View>
             ) : (
               <View style={{ gap: 12 }}>
+
+                <Input
+                  icon="create"
+                  value={me.is_captain ? final : text}
+                  onChangeText={me.is_captain ? setFinal : setText}
+                  placeholder={me.is_captain ? translate("Nihai cevap (Kaptan)…") : translate("Tahminini yaz…")}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  maxLength={80}
+                />
+                {me.is_captain ? (
+                  <Btn
+                    title={translate("Takım cevabını gönder")}
+                    tone="primary"
+                    icon="shield-checkmark"
+                    disabled={!final.trim()}
+                    loading={busy}
+                    onPress={() => sendFinal(final)}
+                  />
+                ) : (
+                  <Btn
+                    title={translate("Kaptana öner")}
+                    tone="violet"
+                    icon="chatbubble-ellipses"
+                    disabled={!text.trim()}
+                    loading={busy}
+                    onPress={submit}
+                  />
+                )}
                 {suggestions.length > 0 && (
                   <Card style={{ gap: 10 }}>
                     <Eyebrow icon="chatbubbles" color={colors.muted}>{translate("Takım tahminleri")}</Eyebrow>
@@ -471,127 +429,13 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
                   </Card>
                 )}
 
-                <Input
-                  icon="create"
-                  value={me.is_captain ? final : text}
-                  onChangeText={me.is_captain ? setFinal : setText}
-                  placeholder={me.is_captain ? translate("Nihai cevap (Kaptan)…") : translate("Tahminini yaz…")}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={80}
-                />
-                {me.is_captain ? (
-                  <Btn
-                    title={translate("Takım Adına Onayla & Gönder")}
-                    tone="primary"
-                    icon="shield-checkmark"
-                    disabled={!final.trim()}
-                    loading={busy}
-                    onPress={() => sendFinal(final)}
-                  />
-                ) : (
-                  <Btn
-                    title={translate("Takıma Öner")}
-                    tone="violet"
-                    icon="chatbubble-ellipses"
-                    disabled={!text.trim()}
-                    loading={busy}
-                    onPress={submit}
-                  />
-                )}
               </View>
             )
-          ) : (
-            <Pulse>
-              <Card accent={resultColor} style={s.resultCard}>
-                <View style={[s.resIcon, { backgroundColor: alpha(resultColor, 0.16), borderColor: alpha(resultColor, 0.5) }]}>
-                  <Ionicons name={resultIcon} size={38} color={resultColor} />
-                </View>
-                <Title size={24}>
-                  {round.winner_side
-                    ? iWon
-                      ? translate("Parça Bizim!")
-                      : format("{0} parçayı aldı", teamName(round.winner_side))
-                    : translate("Kimse bilemedi")}
-                </Title>
-                <View style={s.revealedPill}>
-                  <Text style={s.revealedLabel}>{translate("Doğru Cevap")}</Text>
-                  <Text display style={s.revealedText}>{round.revealed_answer}</Text>
-                </View>
-                {roundAnswers.length > 0 ? (
-                  <View style={s.finalAnswers}>
-                    <Eyebrow icon="chatbubbles" color={colors.muted}>{translate("Gönderilen Cevaplar")}</Eyebrow>
-                    {roundAnswers.map((answer, index) => {
-                      const sender = data.players.find((player) => player.id === answer.player_id);
-                      const answerColor = answer.is_correct === true ? colors.mint : answer.is_correct === false ? colors.red : colors.cyan;
-                      const answerLabel = answer.is_final
-                        ? answer.is_correct === true ? translate("Doğru karar") : translate("Yanlış karar")
-                        : translate("Takım önerisi");
-                      return (
-                        <View key={answer.id} style={[s.finalAnswerRow, { borderColor: alpha(answerColor, 0.35) }]}>
-                          <View style={s.finalAnswerMeta}>
-                            <Text numberOfLines={1} style={s.finalAnswerSender}>
-                              {index + 1}. {sender?.nickname ?? translate("Oyuncu")} · {teamName(answer.side)} · {answerSeconds(answer, round)}  {translate("sn")} </Text>
-                            <Chip
-                              label={answerLabel}
-                              icon={answer.is_final ? answer.is_correct ? 'checkmark-circle' : 'close-circle' : 'chatbubble-ellipses'}
-                              color={answerColor}
-                              size="sm"
-                            />
-                          </View>
-                          <Text style={[s.finalAnswerBody, { color: answerColor }]}>{answer.body}</Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  <Muted style={{ textAlign: 'center' }}>{translate("Bu turda kayıtlı cevap bulunmuyor.")}</Muted>
-                )}
-                {round.winner_side && <Text style={{ fontSize: 46, marginTop: 4 }}>{prize?.emoji}</Text>}
-              </Card>
-            </Pulse>
-          )}
-
-          {!isOpen && round.status === 'resolved' && (
-            <Card accent={colors.cyan} style={s.advanceCard}>
-              <Eyebrow icon="eye" color={colors.cyan}>{translate("Tur sonucu")}</Eyebrow>
-              {me.is_host ? (
-               <View ref={anchorRef} collapsable={false} onLayout={measure}>
-                <Btn
-                  title={continueReady ? translate("Sonraki Aşamaya Geç") : format("Sonucu İncele · {0} sn", continueWait)}
-                  icon={continueReady ? 'play-forward' : 'hourglass'}
-                  tone="primary"
-                  size="md"
-                  disabled={!continueReady || busy || room.paused}
-                  loading={busy}
-                  onPress={continueGame}
-                />
-               </View>
-              ) : (
-                <Muted style={{ textAlign: 'center' }}>{translate("Sonraki aşama için kurucu bekleniyor.")}</Muted>
-              )}
-            </Card>
-          )}
-
-          {/* ================= TAKIM AKSİYONLARI (JOKER & MOLA) ================= */}
-          {!isOpen&&<View style={s.captainRow}>
-            <Btn
-              title={`Joker (${myTeam?.jokers_left ?? 0})`}
-              icon="sparkles"
-              tone="gold"
-              size="md"
-              disabled={!isOpen || !myTeam || (myTeam.jokers_left ?? 0) <= 0}
-              onPress={joker}
-              style={{ flex: 1 }}
-            />
-            {me.is_captain && (
-              <Btn title={translate("Mola")} icon="pause" tone="ghost" size="md" onPress={pause} style={{ flex: 1 }} />
-            )}
-          </View>}
+          }
         </ScrollView>
+        <CountdownOverlay until={round.opens_at} paused={room.paused} pausedAt={room.paused_at} />
        </PlayArea>
       </KeyboardAvoidingView>
-      <NextShortcut visible={showShortcut&&!room.paused} ready={continueReady} wait={continueWait} busy={busy} onPress={continueGame}/>
 
       {/* ================= OYUN DURAKLATILDI ================= */}
       {room.paused && (
@@ -667,6 +511,8 @@ const s = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   metaLeft: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', flexShrink: 1 },
 
+  taskBand: {flexDirection:'row',alignItems:'flex-start',gap:10,backgroundColor:alpha(colors.mint,0.09),borderRadius:16,padding:14},
+  taskText: {flex:1,color:colors.textSoft,fontSize:15,lineHeight:22},
   questionCard: { padding: 18, gap: 16, alignItems: 'center' },
   questionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 8 },
   prizeTag: {
