@@ -9,7 +9,7 @@ import {usePlaySize} from './PlayLayout';
 
 type Preview={greens:number[];whiteRow:number;whiteCol:number};
 type Reveal={row:number;greenCol:number;whiteCol:number;selectedCol:number;outcome:string};
-type Progress={row:number;retry:boolean;failed:boolean;attempt?:number;lastCol?:number;lastOutcome?:string;reveal?:Reveal};
+type Progress={row:number;retry:boolean;failed:boolean;attempt?:number;lastCol?:number;lastOutcome?:string;finished_ms?:number;reveal?:Reveal};
 export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state,onError}:{
  id:string;startsAt:string|null;live:boolean;paused:boolean;isCaptain:boolean;side:'A'|'B'|null;
  state?:Record<string,Progress>|null;onError?:(message:string)=>void;
@@ -122,7 +122,7 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
  return <Card style={{gap:area.active?6:12,padding:area.active?10:16}}>
   <Title size={area.active?18:23}>{translate('Survivor Hafıza Parkuru')}</Title>
   {!area.active&&<Muted>{translate('7 sıra · Her sırada 1 yeşil. Renkleri ezberle. Kırmızıya basarsan en başa, beyaza basarsan bir önceki sıraya dönersin. Yalnızca kaptan seçim yapar.')}</Muted>}
-  {previewing?<Text style={styles.notice}>{translate('Fayansları ezberle!')} {Math.ceil((Date.parse(startsAt!)-clock)/1000)} {translate('sn')}</Text>:<Text style={styles.notice}>{!live?translate('Parkur tamamlandı'):paused?translate('Oyun duraklatıldı'):!startsAt?translate('Başlaması bekleniyor'):isCaptain?`${translate('Sıra')} ${Math.min(7,(own?.row??0)+1)} / 7 · ${translate('Dokun ve ilerle')}`:translate('Kaptan oynuyor — takımına doğru yolu söyle.')}</Text>}
+  {previewing?<Text style={styles.notice}>{translate('Fayansları ezberle!')} {Math.ceil((Date.parse(startsAt!)-clock)/1000)} {translate('sn')}</Text>:<Text style={styles.notice}>{!live?translate('Parkur tamamlandı'):paused?translate('Oyun duraklatıldı'):!startsAt?translate('Başlaması bekleniyor'):(own?.row??0)>=7?translate('Takımın tamamladı. Diğer takımın bitirmesi bekleniyor.'):isCaptain?`${translate('Sıra')} ${Math.min(7,(own?.row??0)+1)} / 7 · ${translate('Dokun ve ilerle')}`:translate('Kaptan oynuyor — takımına doğru yolu söyle.')}</Text>}
   <View style={[styles.grid,area.active&&{width:tileSize*5+24}]}>
    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:'#A82D41',opacity:flash}]}/>
    {Array.from({length:7},(_,row)=>Array.from({length:5},(_,col)=>{
@@ -145,6 +145,7 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
    }))}
   </View>
   <Text style={styles.notice} >{translate('Takımın:')} {Math.min(7,own?.row??0)}/7 · {translate('Rakip:')} {Math.min(7,opponent?.row??0)}/7</Text>
+  {own?.finished_ms!=null && <Text style={styles.notice}>{translate('Süreniz:')} {(own.finished_ms/1000).toFixed(2)} {translate('sn')}</Text>}
   <View style={styles.feedback}><Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.notice,{fontSize:12,color:busy?'#FFD166':flipped?.outcome==='red'?'#FF7A88':'#BCEEFF'}]}>{busy?translate('Dokunuşun alındı · Sonuç bekleniyor…'):feedback||' '}</Text></View>
   <Btn title={translate('Takım Sohbeti')} size="sm" tone="ghost" onPress={()=>setChatOpen(true)}/>
   <Sheet visible={chatOpen} onClose={closeChat}>

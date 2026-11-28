@@ -17,6 +17,7 @@ import { useRoom } from './hooks/useRoom';
 import { ensureAnonymousSession, supabase } from './lib/supabase';
 import { api } from './lib/api';
 import {CommunityGate} from './components/CommunityGate';
+import {PauseOverlay} from './components/PauseOverlay';
 import {RoomSafety} from './components/RoomSafety';
 import { ACCOUNT_DELETED_KEY, type DeletionResult } from './lib/accountDeletion';
 import { soundFx } from './lib/soundEffects';
@@ -89,14 +90,14 @@ function RoomView({ roomId, userId, catalog, onLeave, onEnter }: { roomId: strin
   const activePlay=(data.room.phase==='question'&&!!activeRound?.opens_at)||(data.room.phase==='minigame'&&lastGame?.status==='live'&&!!lastGame.starts_at);
   const withBreak=(screen:React.ReactNode)=><View style={{flex:1}}>
     <View style={{flex:1}}>{screen}</View>
-    {!activePlay&&data.room.phase!=='lobby'&&data.room.phase!=='results'&&
-      <View style={{paddingHorizontal:14}}>
+    {!activePlay&&data.room.phase!=='lobby'&&data.room.phase!=='results'&&data.room.phase!=='building'&&
+      <View style={{paddingHorizontal:14,paddingTop:8,paddingBottom:6}}>
         <PartyBreak compact autoOffer={false} roomId={data.room.id} players={data.players} myId={me.id}
           isHost={me.is_host} canStart={data.minigames.some(game=>game.status==='done')&&
-            (data.room.phase==='building'||(data.room.phase==='minigame'&&lastGame?.status==='done'))}/>
+            (data.room.phase==='minigame'&&lastGame?.status==='done')}/>
       </View>}
   </View>;
-  const safe=(screen:React.ReactNode)=><View style={{flex:1}}><View style={{flex:1}}>{screen}</View><RoomSafety ctx={ctx}/></View>;
+  const safe=(screen:React.ReactNode)=><View style={{flex:1}}><View style={{flex:1}}>{screen}{data.room.paused && <PauseOverlay ctx={ctx}/>}</View><RoomSafety ctx={ctx}/></View>;
   switch (data.room.phase) {
     case 'lobby': return safe(<LobbyScreen ctx={ctx} />);
     case 'team_reveal':

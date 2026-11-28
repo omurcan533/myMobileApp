@@ -47,7 +47,7 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Title size={32}>{title}</Title>
       <Text style={styles.task}>{task}</Text>
-      {minigame && <GamePractice kind={minigame.kind} id={minigame.id} />}
+      {minigame && <GamePractice kind={minigame.kind} id={minigame.id} rotated={minigame.pong_orientation==='rotated'} />}
       {children}
       <GameInstructions text={rules} color={colors.cyan} />
     </ScrollView>

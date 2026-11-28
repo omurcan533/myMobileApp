@@ -1,15 +1,17 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { alpha, colors } from '../lib/theme';
+import { pongDisplayPosition, type PongOrientation } from '../lib/pongPresentation';
 import { serverNow } from '../lib/serverTime';
 import { appendSnapshot, clamp, controlAcknowledged, paddleTarget, sampleTimeline, stepLocalPaddle } from '../lib/pongTimeline';
 import type { PongFrameState, PongSnapshot } from '../lib/pongTimeline';
 export type { PongFrameState } from '../lib/pongTimeline';
 
-type Props = { renderDelayMs?:number; now?:()=>number; onPresentedScore?:(a:number,b:number)=>void; state:PongFrameState|null; width:number; height:number; playing:boolean; mySide:'A'|'B'|null; allowedDirections:number[]; held:{up:boolean;down:boolean} };
+type Props = { orientation?:PongOrientation; renderDelayMs?:number; now?:()=>number; onPresentedScore?:(a:number,b:number)=>void; state:PongFrameState|null; width:number; height:number; playing:boolean; mySide:'A'|'B'|null; allowedDirections:number[]; held:{up:boolean;down:boolean} };
 
-export const PongArena=memo(function PongArena({state,width,height,playing,mySide,allowedDirections,held,renderDelayMs,now=serverNow,onPresentedScore}:Props){
- const paddleHeight=height*0.2;
+export const PongArena=memo(function PongArena({state,width,height,orientation='classic',playing,mySide,allowedDirections,held,renderDelayMs,now=serverNow,onPresentedScore}:Props){
+ const rotated=orientation==='rotated';
+ const paddleHeight=(rotated?width:height)*0.2;
  const ballX=useRef(new Animated.Value(width/2-6)).current;
  const ballY=useRef(new Animated.Value(height/2-6)).current;
  const leftY=useRef(new Animated.Value(height/2-paddleHeight/2)).current;
@@ -68,25 +70,27 @@ export const PongArena=memo(function PongArena({state,width,height,playing,mySid
      const prior=paddles.current[side];
      paddles.current[side]=local?stepLocalPaddle(prior,dt,up,down,target,acknowledged):target;
     }
-    ballX.setValue(sampled.x*width-6);ballY.setValue(sampled.y*height-6);
-    leftY.setValue(paddles.current.A*height-paddleHeight/2);
-    rightY.setValue(paddles.current.B*height-paddleHeight/2);
+    const position=pongDisplayPosition(sampled.x,sampled.y,orientation);
+    ballX.setValue(position.x*width-6);ballY.setValue(position.y*height-6);
+    leftY.setValue(paddles.current.A*(rotated?width:height)-paddleHeight/2);
+    rightY.setValue(paddles.current.B*(rotated?width:height)-paddleHeight/2);
    }
    frame=requestAnimationFrame(draw);
   };
   frame=requestAnimationFrame(draw);
   return ()=>cancelAnimationFrame(frame);
- },[width,height,paddleHeight,ballX,ballY,leftY,rightY,renderDelayMs,now,onPresentedScore]);
+ },[width,height,orientation,rotated,paddleHeight,ballX,ballY,leftY,rightY,renderDelayMs,now,onPresentedScore]);
  if(!state)return null;
  return <View style={[styles.board,{width,height}]}>
-  <View style={[styles.midline,{left:width/2}]} />
+  <View style={[styles.midline,rotated?{top:height/2,bottom:undefined,left:0,right:0,borderLeftWidth:0,borderTopWidth:2}:{left:width/2}]} />
   <View style={[styles.circle,{left:width/2-25,top:height/2-25}]} />
   {mySide && <View pointerEvents="none" style={[
     styles.controlledEdge,
-    mySide==='A' ? {left:0,backgroundColor:alpha(colors.teamA,0.18)} : {right:0,backgroundColor:alpha(colors.teamB,0.18)},
+    {backgroundColor:alpha(mySide==='A'?colors.teamA:colors.teamB,0.18)},
+    rotated?{left:0,right:0,width:undefined,height:26,top:mySide==='A'?0:undefined,bottom:mySide==='B'?0:undefined}:mySide==='A'?{left:0}:{right:0},
   ]} />}
-  <Animated.View style={[styles.paddle,{left:8,height:paddleHeight,backgroundColor:colors.teamA,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
-  <Animated.View style={[styles.paddle,{right:8,height:paddleHeight,backgroundColor:colors.teamB,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamA},rotated?{top:8,left:0,width:paddleHeight,height:10,transform:[{translateX:leftY}]}:{left:8,height:paddleHeight,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamB},rotated?{top:undefined,bottom:8,left:0,width:paddleHeight,height:10,transform:[{translateX:rightY}]}:{right:8,height:paddleHeight,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
   <Animated.View style={[styles.ball,{transform:[{translateX:ballX},{translateY:ballY}]}]} />
  </View>;
 });

@@ -10,8 +10,8 @@ import type { Ctx } from '../lib/types';
 
 export { PlayArea, usePlaySize } from './PlayLayout';
 
-export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, busy = false }: {
-  ctx: Ctx; left: number; label: string; instructions: string; onPause: () => void; onJoker?: () => void; busy?: boolean;
+export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, busy = false, hideLabel=false }: {
+  ctx: Ctx; left: number; label: string; instructions: string; onPause: () => void; onJoker?: () => void; busy?: boolean; hideLabel?:boolean;
 }) {
   const [open, setOpen] = useState(false);
   const mine = ctx.me.team_side ?? 'A';
@@ -33,7 +33,7 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
         <Ionicons name="ellipsis-horizontal" color={colors.text} size={22} />
       </Pressable>
     </View>
-    <Text style={styles.label}>{label}</Text>
+    {!hideLabel&&<Text style={styles.label}>{label}</Text>}
     {onJoker && <View style={styles.tools}>
       <Btn title={format("Joker ({0})", ctx.data.teams.find(team => team.side === mine)?.jokers_left ?? 0)}
         icon="sparkles" size="sm" tone="ghost" disabled={busy || ctx.data.room.paused} onPress={onJoker} />

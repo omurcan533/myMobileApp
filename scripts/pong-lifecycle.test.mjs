@@ -1,3 +1,4 @@
+import {pongDirections} from '../lib/pongPresentation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,7 +37,11 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   rpc:async(name,args)=>{calls.push([name,args]);return {data:frame(1000,{modeA:'solo',modeVotes:{a:'solo'}}),error:null};},
   from:()=>({select:()=>({eq:()=>({single:()=>new Promise(()=>{})})})}),
  };
- const modules={react,'react-native':{Platform:{OS:'web'},Pressable:'Pressable',View:'View',StyleSheet:{create:x=>x},useWindowDimensions:()=>({width:390,height:844})},
+ const modules={
+  '../hooks/usePongControls':{usePongControls:()=>({controls:{layout:'row',swapped:false},loaded:true,error:false,change(){}})},
+  '../lib/pongPresentation':{pongDirections},
+  '../lib/api':{api:{setPongOrientation:async(...args)=>calls.push(['orientation',...args])}},
+  react,'react-native':{Platform:{OS:'web'},Pressable:'Pressable',View:'View',StyleSheet:{create:x=>x},useWindowDimensions:()=>({width:390,height:844})},
   '../lib/i18n':{useLanguage(){},getLanguage:()=> 'en'},'../lib/supabase':{supabase},'./PongArena':{PongArena:'PongArena'},
   '../lib/serverTime':{serverNow:()=>20000},'./ui':new Proxy({},{get:(_,k)=>k}),
   '../lib/theme':{alpha:()=>'',colors:{cyan:'#fff',gold:'#fff',mint:'#fff'}},'./PlayLayout':{usePlaySize:()=>({active:false})},

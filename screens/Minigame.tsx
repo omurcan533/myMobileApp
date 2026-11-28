@@ -206,14 +206,19 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
     : variant === 'memory' ? translate("Sırayı izle, sonra aynı parçaları aynı sırayla seç.")
     : variant === 'balance' ? translate("Göstergeyi yeşil bölgede tut.")
     : translate("Yeşil olunca dokun. Beş denemenin ortalaması alınır.");
-  const resultReason = !mg.winner_side ? translate("Süre doldu veya takımlar eşit kaldı.") : mg.kind === 'line_connect' && lineWinner
+  const social = mg.kind === 'social_guess';
+  const distances = (['A','B'] as const).map(side => entries.filter(e=>data.players.find(p=>p.id===e.player_id)?.team_side===side && e.guess_num!=null)
+    .map(e=>Math.abs(e.guess_num!-(mg.target_num??0))));
+  const mathTied=mg.kind==='math_guess' && !live && distances.every(values=>values.length>0) && Math.min(...distances[0])===Math.min(...distances[1]);
+  const resultReason = social ? translate('Bu oylama eğlence içindir. Puan veya parça verilmez.')
+    : mathTied ? translate('Takımlar eşit uzaklıkta. Bu turda puan verilmedi.')
+    : !mg.winner_side ? translate("Süre doldu veya takımlar eşit kaldı.") : mg.kind === 'line_connect' && lineWinner
     ? format("{0} bulmacayı en hızlı tamamladı.", lineWinner.nickname)
-    : mg.kind === 'math_guess' ? translate("Doğru sayıya yakınlık ve eşitlikte cevap süresi karşılaştırıldı.")
+    : mg.kind === 'math_guess' ? translate('Doğru sayıya en yakın takım kazandı.')
     : mg.kind === 'tug_of_war' ? translate("Süre sonunda daha güçlü olan takım kazandı.")
     : mg.kind === 'pong' ? translate("Maç sonunda daha çok gol atan takım kazandı.")
-    : mg.kind === 'survivor_memory' ? translate("Parkuru ilk bitiren takım kazandı.")
+    : mg.kind === 'survivor_memory' ? translate('Tamamlanan parkurların süreleri karşılaştırıldı. En kısa süre kazandı.')
     : mg.kind === 'song_complete' ? translate("Şarkı adını ilk doğru tamamlayan takım kazandı.")
-    : mg.kind === 'social_guess' ? translate("Oyuncuların seçimleri karşılaştırıldı.")
     : translate("Takımların ortalama tamamlama süreleri karşılaştırıldı.");
   const mathGame = mg.kind === 'math_guess' && (
     <MathGuessGame
@@ -258,11 +263,14 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
       <PlayArea active={live&&!isPreparing} viewportRef={viewportRef} onLayout={measure}>
       <ScrollView key={mg.id+':'+String(isPreparing)+':'+String(mg.kind === 'math_guess' && !live)} ref={scrollRef} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} scrollEnabled={!pongHolding && !(mg.kind === 'line_connect' && lineDrawing)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[{ flex: 1,minHeight:0 }, pongWebStyle]} contentContainerStyle={[s.scroll,live&&!isPreparing&&{gap:8,paddingTop:0,paddingBottom:4},pongWebStyle]} showsVerticalScrollIndicator={false}>
         {!live && <View ref={mg.kind==='pong'?undefined:anchorRef} collapsable={false} onLayout={measure}>
-          <RoundOutcome ctx={ctx} winner={mg.winner_side} reason={resultReason} reward={translate("+2 puan")} hideNext={mg.kind==='pong'} compact={mg.kind==='math_guess'}
+          <RoundOutcome ctx={ctx} winner={social?null:mg.winner_side} title={social?translate('Grup seçimini yaptı'):undefined} reason={resultReason} reward={translate("+2 puan")} hideNext={mg.kind==='pong'} compact={mg.kind==='math_guess'}
             nextLabel={mg.kind==='math_guess' && mathIndex<(mg.math_state?.count??1) ? translate("Sıradaki soru") : translate("Sıradaki aşamaya geç")}
             onContinue={me.is_host && mg.kind!=='pong' ? continueGame : undefined}
             disabled={!continueReady || busy || data.room.paused} busy={busy}>
             {mg.kind==='math_guess' && mathGame}
+            {mg.kind==='math_guess' && !mg.winner_side && me.is_host && <Btn title={translate('Yeni soru ile tekrar oyna')} tone="ghost" disabled={busy||data.room.paused} onPress={async()=>{if(busy)return;setBusy(true);try{await api.replayMathTie(mg.id);}catch(e){show((e as Error).message,'error');}finally{setBusy(false);}}}/>}
+            {social && <SocialGuess ctx={ctx} prompt={mg.prompt??''} live={false} entriesCount={entries.length} mineTarget={mine?.target_player_id??null} tap={tap} busy={busy}/>}
+            {mg.kind==='survivor_memory' && (['A','B'] as const).map(side=><Text key={side} style={{color:teamColor(side),fontSize:16}}>{teamName(side)} · {mg.survivor_state?.[side]?.finished_ms!=null ? format('{0} sn',(mg.survivor_state[side].finished_ms/1000).toFixed(2)) : translate('Tamamlayamadı')}</Text>)}
           </RoundOutcome>
         </View>}
         {live && mg.kind!=='pong' && mg.kind!=='tug_of_war' && <View style={s.taskBand}>
@@ -270,7 +278,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
           <Text style={s.taskText}>{task}</Text>
         </View>}
         {!live && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Oyun ayrıntılarını gör")} tone="ghost" size="sm" onPress={()=>setShowDetails(value=>!value)}/>}
-        {(live || showDetails) && (mg.kind === 'tug_of_war' ? (
+        {(live || showDetails && !social) && (mg.kind === 'tug_of_war' ? (
 
           <View style={{gap:12}}>
            <TugOfWar key={mg.id} main paused={data.room.paused} pausedAt={data.room.paused_at} event={{...mg,created_at:mg.starts_at}} players={data.players} myId={me.id} isHost={me.is_host}/>
@@ -413,10 +421,10 @@ function ReflexResults({ title, players, entries, winnerSide }: {
           const color = teamColor(side);
           const won = winnerSide === side;
           return (
-            <View key={side} style={{ flex: 1, alignItems: 'center', gap: 3, padding: 8, borderRadius: 12, borderWidth: 1.5, borderColor: alpha(won ? colors.gold : color, won ? 0.8 : 0.34), backgroundColor: alpha(color, 0.12) }}>
-              <Text style={{ color: colors.text, fontSize: 11, fontWeight: '800' }}>{translate('TAKIM')} {side}{won ? ` · +2 ${translate('PUAN')}` : ''}</Text>
-              <Text display style={{ color: won ? colors.gold : color, fontSize: 20, fontWeight: '900' }}>{(average / 1000).toFixed(2)} {translate('sn')}</Text>
-              <Text style={{ color: colors.muted, fontSize: 9, fontWeight: '700' }}>{translate(won ? 'kazandı · bonus parça' : 'takım ortalaması')}</Text>
+            <View key={side} style={{ flex: 1, alignItems: 'center', gap: 3, padding: 8, borderRadius: 12, borderWidth: won?3:1, borderColor: color, backgroundColor: alpha(color, 0.12) }}>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>{teamName(side)}</Text>
+              <Text display style={{ color: color, fontSize: 20, fontWeight: '900' }}>{(average / 1000).toFixed(2)} {translate('sn')}</Text>
+              <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{won?translate('KAZANAN · +2 PUAN'):translate('takım ortalaması')}</Text>
             </View>
           );
         })}
@@ -425,9 +433,9 @@ function ReflexResults({ title, players, entries, winnerSide }: {
         {players.map((player) => {
           const time = entries.find((entry) => entry.player_id === player.id)?.reaction_ms;
           return (
-            <View key={player.id} style={s.memoryResultRow}>
-              <Text numberOfLines={1} style={{ flex: 1, color: colors.textSoft, fontSize: 11, fontWeight: '700' }}>{player.nickname}</Text>
-              <Text style={{ color: teamColor(player.team_side), fontSize: 11, fontWeight: '800' }}>
+            <View key={player.id} style={[s.memoryResultRow,{borderLeftWidth:3,borderLeftColor:teamColor(player.team_side)}]}>
+              <Text numberOfLines={1} style={{ flex: 1, color: colors.textSoft, fontSize: 13, fontWeight: '400' }}>{player.nickname}</Text>
+              <Text style={{ color: teamColor(player.team_side), fontSize: 14, fontWeight: '600' }}>
                 {time === null || time === undefined ? translate('Yanıt yok · 30 sn ceza') : `${(time / 1000).toFixed(2)} ${translate('sn')}`}
               </Text>
             </View>
@@ -802,6 +810,8 @@ function SocialGuess({
   const area=usePlaySize();
   const mgEntries = data.entries.filter((e) => e.minigame_id === data.minigames[data.minigames.length - 1]?.id);
   const counts = data.players.map((p) => ({ p, n: mgEntries.filter((e) => e.target_player_id === p.id).length }));
+  const mostVotes=Math.max(0,...counts.map(item=>item.n));
+  const chosen=counts.filter(item=>item.n===mostVotes&&item.n>0);
   const totalVotes = Math.max(1, mgEntries.length);
 
   const onSelect = (targetId: string) => {
@@ -812,11 +822,15 @@ function SocialGuess({
 
   return (
     <View style={{ gap: 14 }}>
+      {!live && <View style={{gap:8}}><Title size={23}>{chosen.length===1?chosen[0].p.nickname:translate('Oylar eşit dağıldı')}</Title>
+        {chosen.length>1&&<Text style={{color:colors.textSoft}}>{chosen.map(item=>item.p.nickname).join(' · ')}</Text>}
+        {mostVotes>0&&<Muted>{format('{0} oy',mostVotes)}</Muted>}
+      </View>}
       <Card accent={colors.violet} style={[s.promptCard,area.active&&{padding:10,gap:6}]}>
         <Chip icon="chatbubbles" label={translate("Grup oylaması")} color={colors.violet} />
         <Text display style={[s.prompt,area.active&&{fontSize:18,lineHeight:24}]}>{prompt}</Text>
         <Muted style={{ textAlign: 'center' }}>
-          {translate("Kendin dahil herkese oy verebilirsin.")}
+          {translate('Kendin dahil herkese oy verebilirsin. Bu tur puansızdır.')}
         </Muted>
       </Card>
 
@@ -938,8 +952,8 @@ function MathGuessGame({
   const validDiffs = playerGuesses.filter((g) => g.diff !== null).map((g) => g.diff!);
   const bestDiff = validDiffs.length > 0 ? Math.min(...validDiffs) : null;
   const closest = playerGuesses.filter(guess=>guess.diff!==null && guess.diff===bestDiff);
-  const speedDecides = closest.some(guess=>guess.player.team_side==='A') && closest.some(guess=>guess.player.team_side==='B');
-  const first = [...closest].sort((a,b)=>(a.submittedAt??'').localeCompare(b.submittedAt??'')).find(guess=>guess.submittedAt);
+  const equalDistance = closest.some(guess=>guess.player.team_side==='A') && closest.some(guess=>guess.player.team_side==='B');
+
 
   const guessesCard = (
     <Card style={{gap:8}}>
@@ -957,19 +971,19 @@ function MathGuessGame({
           <Text display style={s.mathAnswerValue}>{targetNum}</Text>
         </View>
       )}
-      {!live && speedDecides && first && <Muted>{format("Eşit farkta ilk gönderen: {0}",first.player.nickname)}</Muted>}
+      {!live && equalDistance && <Muted>{translate('Eşit uzaklık · Puan verilmedi')}</Muted>}
       {live && done && <Muted>{translate("Tahminin Alındı")}</Muted>}
       <View style={{ gap: live ? 8 : 4 }}>
         {playerGuesses.map(({ player: p, guess, isMe, diff }) => {
           const tColor = teamColor(p.team_side);
-          const isWinner = !live && diff !== null && diff === bestDiff && (!speedDecides || first?.player.id === p.id);
+          const isWinner = !live && diff !== null && diff === bestDiff ;
           return (
             <View
               key={p.id}
               style={[
                 s.guessRow,
                 !live && {paddingVertical:4},
-                isWinner && { borderColor: colors.gold, backgroundColor: alpha(colors.gold, 0.12) },
+                isWinner && { borderColor: tColor, backgroundColor: alpha(tColor, 0.12) },
               ]}
             >
               <Avatar source={avatarFor(p.nickname, p.avatar_id)} size={live ? 36 : 26} ring={tColor} />
@@ -992,8 +1006,8 @@ function MathGuessGame({
                     </Text>
                   </View>
                   {!live && targetNum !== null && diff !== null && (
-                    <Text style={{ color: isWinner ? colors.gold : colors.muted, fontSize: 11, fontWeight: '700' }}>
-                      {isWinner ? `🏆 ${translate('En Yakın')} (${translate('Fark:')} ${diff})` : `${translate('Fark:')} ${diff}`}
+                    <Text style={{ color: isWinner ? tColor : colors.muted, fontSize: 11, fontWeight: '700' }}>
+                      {isWinner ? `${equalDistance?'＝':'✓'} ${translate('En Yakın')} (${translate('Fark:')} ${diff})` : `${translate('Fark:')} ${diff}`}
                     </Text>
                   )}
                 </View>

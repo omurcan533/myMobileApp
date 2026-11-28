@@ -4,7 +4,10 @@ import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'reac
 import { supabase } from '../lib/supabase';
 import { PongArena, PongFrameState } from './PongArena';
 import { serverNow } from '../lib/serverTime';
-import { Card, Eyebrow, Muted, Text, Title, Tap } from './ui';
+import { usePongControls } from '../hooks/usePongControls';
+import { pongDirections } from '../lib/pongPresentation';
+import { api } from '../lib/api';
+import { Card, Btn, Eyebrow, Muted, Text, Title, Tap } from './ui';
 import { alpha, colors } from '../lib/theme';
 import type { Ctx, Minigame } from '../lib/types';
 import {usePlaySize} from './PlayLayout';
@@ -32,8 +35,12 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const {data,me}=ctx;
  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
  const area=usePlaySize();
- const width=Math.min(520,Math.max(180,area.active?area.width-24:screenWidth-94));
- const height=area.active?Math.max(100,Math.min(320,Math.round(width*0.78),area.height-250)):Math.max(165,Math.min(320,Math.round(width*0.78),Math.round(screenHeight*0.34)));
+ const {controls,loaded:controlsLoaded,error:preferencesError,change:changeControls}=usePongControls();
+ const rotated=mg.pong_orientation==='rotated';
+ const orientation=rotated?'rotated':'classic';
+ const availableWidth=Math.min(520,Math.max(120,area.active?area.width-24:screenWidth-94));
+ const height=area.active?Math.max(80,Math.min(rotated?420:320,Math.round(availableWidth*(rotated?1.2:0.78)),area.height-(controls.layout==='column'?310:245))):Math.max(145,Math.min(320,Math.round(availableWidth*0.78),Math.round(screenHeight*0.34)));
+ const width=rotated?Math.min(availableWidth,height*0.85):availableWidth;
  const compactControls=screenHeight<780;
  const matchSeconds=Math.max(0,Math.ceil((Date.parse(data.room.phase_ends_at??'')-serverNow())/1000));
  const dedicated=Boolean(pongServerUrl && live && mg.starts_at);
@@ -370,7 +377,27 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
     </View>
     <Muted>{loc('Senin seçimin:','Your choice:')} {state?.modeVotes?.[me.id]==='solo'?loc('1 kişi','1 player'):state?.modeVotes?.[me.id]==='duo'?loc('2 kişi','2 players'):loc('Henüz yok','Not chosen yet')}</Muted>
    </View>;
- if(setupOnly)return <View>{modeChooser}{controlError&&<Muted style={styles.error}>{controlError}</Muted>}</View>;
+ if(setupOnly)return <View style={{gap:18}}>
+  <View style={{gap:10}}>
+   <Title size={18}>{loc('Oyun yönü','Board direction')}</Title>
+   {me.is_host?<View style={{gap:8}}>{(['classic','rotated'] as const).map(value=><Btn key={value}
+    title={value==='classic'?loc('Çubuklar solda / sağda','Paddles on the left / right'):loc('Çubuklar üstte / altta','Paddles at the top / bottom')}
+    tone={orientation===value?'success':'ghost'} disabled={choiceBusy} onPress={async()=>{
+      setChoiceBusy(true);setControlError(null);
+      try{await api.setPongOrientation(mg.id,value);}catch(e){setControlError((e as Error).message);}finally{setChoiceBusy(false);}
+    }}/>)}</View>:<Muted>{rotated?loc('Çubuklar üstte / altta','Paddles at the top / bottom'):loc('Çubuklar solda / sağda','Paddles on the left / right')}</Muted>}
+   <Muted>{loc('Kurucu yönü değiştirdiğinde herkes yeniden hazır olur.','Everyone must ready again if the host changes the board direction.')}</Muted>
+  </View>
+  <View style={{gap:10}}>
+   <Title size={18}>{loc('Senin düğme düzenin','Your button layout')}</Title>
+   <View style={{flexDirection:'row',gap:8}}>{(['row','column'] as const).map(layout=><Btn key={layout} style={{flex:1}} size="sm" disabled={!controlsLoaded}
+    title={layout==='row'?loc('Yan yana','Side by side'):loc('Alt alta','Stacked')} tone={controls.layout===layout?'success':'ghost'} onPress={()=>changeControls({...controls,layout})}/>)}</View>
+   <View style={{flexDirection:controls.layout,gap:8}}>{pongDirections([-1,1],controls).map(direction=><View key={direction} style={{flex:controls.layout==='row'?1:undefined,alignItems:'center',padding:10,borderWidth:1,borderRadius:12,borderColor:colors.border}}><Text>{rotated?(direction===-1?'◀':'▶'):(direction===-1?'▲':'▼')}</Text></View>)}</View>
+   <Btn title={loc('Yerlerini değiştir','Swap positions')} size="sm" tone="ghost" disabled={!controlsLoaded} onPress={()=>changeControls({...controls,swapped:!controls.swapped})}/>
+   {preferencesError&&<Muted>{loc('Düğme düzeni bu cihazda kaydedilemedi.','The button layout could not be saved on this device.')}</Muted>}
+  </View>
+  {modeChooser}{controlError&&<Muted style={styles.error}>{controlError}</Muted>}
+ </View>;
  return <View style={styles.wrapper}>
   <Card accent={colors.cyan} style={[styles.gameCard,area.active&&{padding:8,gap:5}]}>
    {!area.active&&<View style={styles.matchHeading}>
@@ -378,8 +405,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
     {live&&mg.starts_at&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
    </View>}
    {mySide&&live&&<View style={{padding:12,backgroundColor:colors.bg2,borderRadius:14,gap:4}}>
-    <Text style={{color:mySide==='A'?colors.teamA:colors.teamB,fontWeight:'700',fontSize:16}}>{mySide==='A'?loc('← Soldaki çubuk sende','← You control the left paddle'):loc('Sağdaki çubuk sende →','You control the right paddle →')}</Text>
-    <Muted>{solo?loc('İki yönü de sen yönetiyorsun.','You control both directions.'):directions[0]===-1?loc('Yukarı yönünü sen yönetiyorsun.','You control the up direction.'):loc('Aşağı yönünü sen yönetiyorsun.','You control the down direction.')}</Muted>
+    <Text style={{color:mySide==='A'?colors.teamA:colors.teamB,fontWeight:'700',fontSize:16}}>{rotated?(mySide==='A'?loc('↑ Üstteki çubuk sende','↑ You control the top paddle'):loc('Alttaki çubuk sende ↓','You control the bottom paddle ↓')):mySide==='A'?loc('← Soldaki çubuk sende','← You control the left paddle'):loc('Sağdaki çubuk sende →','You control the right paddle →')}</Text>
+    <Muted>{solo?loc('İki yönü de sen yönetiyorsun.','You control both directions.'):rotated?(directions[0]===-1?loc('Sol yönünü sen yönetiyorsun.','You control the left direction.'):loc('Sağ yönünü sen yönetiyorsun.','You control the right direction.')):directions[0]===-1?loc('Yukarı yönünü sen yönetiyorsun.','You control the up direction.'):loc('Aşağı yönünü sen yönetiyorsun.','You control the down direction.')}</Muted>
    </View>}
    <View style={styles.score}>
     {(['A','B'] as const).map(side=>{
@@ -388,7 +415,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
      return <React.Fragment key={side}>
       {side==='B'&&<Title size={32}>{scoreA??0} : {scoreB??0}</Title>}
       <View
-       accessibilityLabel={isMine?(side==='A'?loc('Senin çubuğun solda','Your paddle is on the left'):loc('Senin çubuğun sağda','Your paddle is on the right')):undefined}
+       accessibilityLabel={isMine?(rotated?(side==='A'?loc('Senin çubuğun üstte','Your paddle is at the top'):loc('Senin çubuğun altta','Your paddle is at the bottom')):side==='A'?loc('Senin çubuğun solda','Your paddle is on the left'):loc('Senin çubuğun sağda','Your paddle is on the right')):undefined}
        style={[
         styles.scoreSide,
         side==='B'&&styles.rightScoreSide,
@@ -408,7 +435,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
    {mg.starts_at && state ? (
     <View style={styles.arenaContainer}>
-     <PongArena key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} mySide={mySide} allowedDirections={directions} held={held}/>
+     <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} mySide={mySide} allowedDirections={directions} held={held}/>
      {countdown>0&&<View pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
      {goal&&<View pointerEvents="none" style={styles.goalOverlay}><Title size={19}>⚽ {loc('GOOOL! TAKIM','GOAL! TEAM')} {goal.side} 🎉</Title></View>}
     </View>
@@ -424,21 +451,21 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
     </View>
    </View>}
    {mySlot&&live&&mg.starts_at?<View style={[styles.buttonsArea,Platform.OS==='web'&&({touchAction:'none',overscrollBehavior:'contain'} as any)]}>
-    <Title size={16} style={{textAlign:'center'}}>{solo?loc('İki yön de sende ▲ ▼','You control both directions ▲ ▼'):directions[0]===-1?loc('YUKARI yönü sende ▲','You control UP ▲'):loc('AŞAĞI yönü sende ▼','You control DOWN ▼')}</Title>
-    <View style={[styles.paddleControls,area.active&&{flexDirection:'row',gap:8}]}>
-     {directions.map(direction=><Pressable
+    {!area.active&&<Title size={16} style={{textAlign:'center'}}>{solo?loc('İki yönü de sen yönetiyorsun.','You control both directions.'):rotated?(directions[0]===-1?loc('SOL yönü sende ◀','You control LEFT ◀'):loc('SAĞ yönü sende ▶','You control RIGHT ▶')):directions[0]===-1?loc('YUKARI yönü sende ▲','You control UP ▲'):loc('AŞAĞI yönü sende ▼','You control DOWN ▼')}</Title>}
+    <View style={[styles.paddleControls,{flexDirection:controls.layout,gap:8}]}>
+     {pongDirections(directions,controls).map(direction=><Pressable
       key={direction}
       onPressIn={()=>startHold(direction)}
       onPressOut={()=>stopHold(direction)}
       accessibilityRole="button"
-      accessibilityLabel={direction===-1?loc('Yukarı','Up'):loc('Aşağı','Down')}
+      accessibilityLabel={rotated?(direction===-1?loc('Sol','Left'):loc('Sağ','Right')):direction===-1?loc('Yukarı','Up'):loc('Aşağı','Down')}
       hitSlop={4}
       pressRetentionOffset={160}
       nativeID={direction===-1?'pong-paddle-up':'pong-paddle-down'}
       disabled={!active}
-      style={[styles.paddleControl,area.active&&{flex:1,width:undefined,minHeight:64},compactControls&&!area.active&&styles.compactPaddleControl,Platform.OS==='web'?({touchAction:'none',userSelect:'none',WebkitUserSelect:'none',WebkitTouchCallout:'none',WebkitTapHighlightColor:'transparent',overscrollBehavior:'none'} as any):null,
+      style={[styles.paddleControl,area.active&&{flex:controls.layout==='row'?1:undefined,width:controls.layout==='row'?undefined:'100%',minHeight:64},compactControls&&!area.active&&styles.compactPaddleControl,Platform.OS==='web'?({touchAction:'none',userSelect:'none',WebkitUserSelect:'none',WebkitTouchCallout:'none',WebkitTapHighlightColor:'transparent',overscrollBehavior:'none'} as any):null,
        held[direction===-1?'up':'down']&&styles.controlHeld]}
-     ><View pointerEvents="none"><Text selectable={false} style={styles.paddleControlText}>{direction===-1?loc('▲  YUKARI','▲  UP'):loc('▼  AŞAĞI','▼  DOWN')}</Text></View></Pressable>)}
+     ><View pointerEvents="none"><Text selectable={false} style={styles.paddleControlText}>{rotated?(direction===-1?loc('◀  SOL','◀  LEFT'):loc('SAĞ  ▶','RIGHT  ▶')):direction===-1?loc('▲  YUKARI','▲  UP'):loc('▼  AŞAĞI','▼  DOWN')}</Text></View></Pressable>)}
     </View>
     {!compactControls&&<Muted style={{textAlign:'center'}}>{loc('Hareket ettirmek için tuşa basılı tut.','Hold the button to move.')}</Muted>}
     {controlError&&<Muted style={styles.error}>{loc('Kontrol hatası:','Control error:')} {controlError}</Muted>}

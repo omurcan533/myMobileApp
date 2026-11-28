@@ -18,6 +18,8 @@ const MESSAGES: Record<string, string> = {
   already_answered: "Cevabın zaten kaydedildi.",
   already_started: "Oyun zaten başladı.",
   architect_change_not_allowed: "Mimar şu anda değiştirilemez.",
+  invalid_pong_orientation: "Geçerli bir Pong yönü seç.",
+  math_replay_unavailable: "Bu tahmin turu yeniden başlatılamıyor.",
   configuration_closed: "Oyun ayarları artık değiştirilemez.",
   custom_mode_only: "Bu ayar yalnızca Özel modda kullanılabilir.",
   invalid_candidate: "Geçerli bir takım arkadaşı seç.",
@@ -112,6 +114,8 @@ export type OpenRoom = { game_language?: Language; code: string; mode: string; p
 export const api = {
   removeRoomPlayer: (room: string, player: string, confirmClose = false) => rpc<{room_closed:boolean;removed?:boolean}>('remove_room_player', {p_room:room,p_player:player,p_confirm_close:confirmClose}),
   closeRoom: (room: string) => rpc<void>('close_room', { p_room: room }),
+  replayMathTie: (mg: string) => rpc<string>('replay_math_tie', { p_minigame: mg }),
+  setPongOrientation: (mg: string, orientation: 'classic' | 'rotated') => rpc<void>('set_pong_orientation', { p_minigame: mg, p_orientation: orientation }),
   replayMemory: (mg: string) => rpc<string>('replay_memory', { p_minigame: mg }),
   openRooms: () => rpc<OpenRoom[]>('list_open_rooms_localized'),
   botSurvivorStep: (room:string)=>rpc<boolean>('bot_survivor_step',{p_room:room}),

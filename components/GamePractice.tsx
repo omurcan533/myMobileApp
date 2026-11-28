@@ -6,18 +6,18 @@ import { minigameVariant } from '../lib/minigameVariant';
 import type { MinigameKind } from '../lib/types';
 import { Btn, Card, Muted, Text } from './ui';
 
-export function GamePractice({ kind, id = '' }: { kind: MinigameKind; id?: string }) {
+export function GamePractice({ kind, id = '', rotated=false }: { kind: MinigameKind; id?: string; rotated?:boolean }) {
   const [open, setOpen] = useState(false);
   return <View style={{ gap: 10 }}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.open}
       onPress={() => setOpen(value => !value)}>
       <Text style={{ color: colors.cyan }}>{translate("Puanı etkilemeyen deneme")} {open ? '⌃' : '⌄'}</Text>
     </Pressable>
-    {open && <PracticeBoard kind={kind} variant={minigameVariant(kind, id)} />}
+    {open && <PracticeBoard rotated={rotated} kind={kind} variant={minigameVariant(kind, id)} />}
   </View>;
 }
 
-function PracticeBoard({ kind, variant }: { kind: MinigameKind; variant: string }) {
+function PracticeBoard({ kind, variant,rotated=false }: { kind: MinigameKind; variant: string;rotated?:boolean }) {
   const [started, setStarted] = useState(false);
   const [position, setPosition] = useState(20);
   const [feedback, setFeedback] = useState('');
@@ -77,17 +77,17 @@ function PracticeBoard({ kind, variant }: { kind: MinigameKind; variant: string 
       movement.current = setInterval(() => setPosition(value => Math.max(0, Math.min(100, value + direction * 4))), 35);
     };
     return <Card style={{ gap: 12 }}>
-      <Muted>{translate("Soldaki çubuğu hareket ettirmek için basılı tut.")}</Muted>
+      <Muted>{rotated?translate('Üstteki çubuğu sağa veya sola hareket ettirmek için basılı tut.'):translate('Soldaki çubuğu hareket ettirmek için basılı tut.')}</Muted>
       <View style={styles.pong}>
-        <Text style={styles.you}>{translate("SEN")}</Text>
-        <View style={[styles.paddle, { top: 24 + position * 0.7 }]} />
-        <View style={styles.otherPaddle} />
+        <Text style={[styles.you,rotated&&{top:35}]}>{translate("SEN")}</Text>
+        <View style={[styles.paddle,rotated?{top:12,left:`${8+position*0.65}%`,width:42,height:7}:{ top: 24 + position * 0.7 }]} />
+        <View style={[styles.otherPaddle,rotated&&{top:undefined,bottom:12,left:'50%',right:undefined,width:42,height:7}]} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {([-1, 1] as const).map(direction => <Pressable key={direction} style={styles.move}
-          accessibilityRole="button" accessibilityLabel={direction === -1 ? translate("Yukarı") : translate("Aşağı")}
+          accessibilityRole="button" accessibilityLabel={rotated?(direction===-1?translate("Sol"):translate("Sağ")):direction === -1 ? translate("Yukarı") : translate("Aşağı")}
           onPressIn={() => move(direction)} onPressOut={stopMovement}>
-          <Text style={{ color: colors.text }}>{direction === -1 ? '↑' : '↓'}</Text>
+          <Text style={{ color: colors.text }}>{rotated?(direction===-1?'←':'→'):direction === -1 ? '↑' : '↓'}</Text>
         </Pressable>)}
       </View>
     </Card>;

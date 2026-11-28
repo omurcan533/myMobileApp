@@ -1,8 +1,9 @@
+import { PartyBreak } from '../components/PartyBreak';
 import { PlayHeader } from '../components/PlayHeader';
 import { CaptainTransfer } from '../components/CaptainTransfer';
 import { translate, useLanguage, format } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CanvasStudio } from '../components/Canvas';
 import {
@@ -27,7 +28,7 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
   const now = useNow();
   const left = secondsLeft(data.room.phase_ends_at, effNow(data.room, now));
   const [open, setOpen] = useState(false);
-  const [draggingPiece, setDraggingPiece] = useState(false);
+  const [workspaceHeight,setWorkspaceHeight]=useState(0);
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const { toast, show } = useToast();
@@ -35,9 +36,8 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
   const mates = data.players.filter((p) => p.team_side === me.team_side);
   const architect = mates.find((p) => p.is_architect);
   const myTeam = data.teams.find((t) => t.side === me.team_side);
-  // Board size follows the available width, not the remaining viewport height.
-  // The entire building screen scrolls, so the board never overlaps the timer or controls.
-  const size = Math.max(180, Math.min(width - 52, 420));
+  // Reserve space for the tray and tools inside the measured stage.
+  const size = Math.max(72, Math.min(width - 40, 420, (workspaceHeight||280)-142));
   const isArchitect = me.is_architect || (mates.length === 1 && architect?.id === me.id);
 
   const tColor = teamColor(me.team_side);
@@ -57,24 +57,23 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <Screen active>
-      <PlayHeader ctx={ctx} left={left} label={translate("Takım atölyesi")}
+      <PlayHeader hideLabel ctx={ctx} left={left} label={translate("Takım atölyesi")}
         instructions={translate("Mimar parçaları yerleştirir. Diğer oyuncular öneride bulunur. İki takım hazır olunca yaratıklar oylanır.")}
         onPause={() => { void guard(() => api.togglePause(data.room.id)); }} />
-      <Btn title={translate("Takım Ayarları")} size="sm" tone="ghost" onPress={()=>setOpen(true)} />
-      <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false} scrollEnabled={!draggingPiece}>
-      <View style={{gap:12, marginBottom:16}}>
-        <Title size={30}>{translate("Yaratığını geliştir")}</Title>
-        <Text style={{color:colors.textSoft,fontSize:16,lineHeight:24}}>
-          {isArchitect ? translate("Mimarsın. Kazandığınız parçaları yaratığa yerleştir.")
-            : format("Mimarınız {0} parçaları yerleştiriyor. Ona nereye koymasını öner.", architect?.nickname ?? translate("Mimar"))}
-        </Text>
+      <View style={{flexDirection:'row',gap:10,alignItems:'center',paddingBottom:8}}>
+        <View style={{flex:1,gap:4}}>
+          <Title size={20}>{translate("Yaratığını geliştir")}</Title>
+          <Text numberOfLines={2} style={{color:colors.textSoft,fontSize:13,lineHeight:19}}>
+            {isArchitect ? translate('Mimarsın · Parçaları yerleştir.')
+              : format('Mimar: {0} · Takımına yol göster.', architect?.nickname ?? translate("Mimar"))}
+          </Text>
+        </View>
+        <IconBtn icon="options-outline" accessibilityLabel={translate('Takım Ayarları')} onPress={()=>setOpen(true)}/>
       </View>
-      {/* ================= TUVAL / STÜDYO ALANI ================= */}
-      <View style={s.canvasContainer}>
-        <CanvasStudio ctx={ctx} size={size} onDraggingChange={setDraggingPiece} />
+      <View style={{flex:1,minHeight:0,alignItems:'center',justifyContent:'center'}} onLayout={event=>setWorkspaceHeight(Math.round(event.nativeEvent.layout.height))}>
+        <CanvasStudio compact ctx={ctx} size={size}/>
       </View>
 
-      </ScrollView>
       {/* ================= HAZIRLIK BUTONU (Yalnızca Mimar) ================= */}
       <View style={s.readySection}>
         {isArchitect ? (
@@ -133,6 +132,7 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
           <IconBtn icon="close" onPress={() => setOpen(false)} size={40} />
         </View>
 
+        <PartyBreak compact autoOffer={false} roomId={data.room.id} players={data.players} myId={me.id} isHost={me.is_host} canStart={data.minigames.some(game=>game.status==='done')}/>
         <CaptainTransfer ctx={ctx} />
         {/* Yaratık Adı & Özel Gücü Kartı */}
         {me.is_captain ? (

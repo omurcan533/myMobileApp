@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { Hint } from './Hint';
-import { IconName, Muted, Text, useToast } from './ui';
+import { Btn, Sheet, Title, IconName, Muted, Text, useToast } from './ui';
 import { supabase } from '../lib/supabase';
 import { alpha, colors, teamColor } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
@@ -234,7 +234,7 @@ export function CanvasBoard({ ctx, side, size }: { ctx: Ctx; side: Side; size: n
 
 // ---------------------------------------------------------------- Mimar stüdyosu (inşa fazı)
 
-export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: number; onDraggingChange?: (dragging: boolean) => void }) {
+export function CanvasStudio({ ctx, size, compact=false, onDraggingChange }: { ctx: Ctx; size: number; compact?:boolean; onDraggingChange?: (dragging: boolean) => void }) {
   const { data, me, catalog } = ctx;
   const side = me.team_side as Side;
   const editable = me.is_architect && data.room.phase === 'building';
@@ -247,6 +247,7 @@ export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: 
 
   const [live, setLive] = useState<Record<string, Partial<TF> & { ts: number }>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  const [toolsOpen,setToolsOpen]=useState(false);
   const [floating, setFloating] = useState<Floating[]>([]);
   const active = useRef<string | null>(null);
   const channel = useRef<RealtimeChannel | null>(null);
@@ -444,8 +445,9 @@ export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: 
 
       {editable ? (
         <>
-          <Hint id="canvas_gestures" text={translate("Sürükle • iki parmakla büyüt/döndür • düğmeler hassas ayar için.")} />
-          <View style={[s.toolbar, { width: size }]}>
+          {!compact&&<Hint id="canvas_gestures" text={translate("Sürükle • iki parmakla büyüt/döndür • düğmeler hassas ayar için.")} />}
+          {compact?<><Btn title={translate('Parça araçları')} size="sm" tone="ghost" disabled={!selected} onPress={()=>setToolsOpen(true)}/>
+            <Sheet visible={toolsOpen} onClose={()=>setToolsOpen(false)}><Title size={22}>{translate('Parça araçları')}</Title>          <View style={[s.toolbar, {width:compact?undefined:size,flexWrap:'wrap',rowGap:10}]}>
             <Tool icon="refresh" flip onPress={() => apply((t) => ({ rotation: t.rotation - 15 }))} disabled={!selected} />
             <Tool icon="refresh" onPress={() => apply((t) => ({ rotation: t.rotation + 15 }))} disabled={!selected} />
             <Tool icon="remove" onPress={() => apply((t) => ({ scale: clamp(t.scale * 0.85, 0.2, 6) }))} disabled={!selected} />
@@ -455,6 +457,17 @@ export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: 
             <Tool icon="arrow-down" onPress={() => apply(() => ({ z_index: Math.min(0, ...zs) - 1 }))} disabled={!selected} />
             <Tool icon="trash" onPress={remove} disabled={!selected} danger />
           </View>
+<Btn title={translate('Atölyeye dön')} tone="ghost" onPress={()=>setToolsOpen(false)}/></Sheet></>:          <View style={[s.toolbar, {width:compact?undefined:size,flexWrap:'wrap',rowGap:10}]}>
+            <Tool icon="refresh" flip onPress={() => apply((t) => ({ rotation: t.rotation - 15 }))} disabled={!selected} />
+            <Tool icon="refresh" onPress={() => apply((t) => ({ rotation: t.rotation + 15 }))} disabled={!selected} />
+            <Tool icon="remove" onPress={() => apply((t) => ({ scale: clamp(t.scale * 0.85, 0.2, 6) }))} disabled={!selected} />
+            <Tool icon="add" onPress={() => apply((t) => ({ scale: clamp(t.scale * 1.18, 0.2, 6) }))} disabled={!selected} />
+            <Tool icon="swap-horizontal" onPress={() => apply((t) => ({ flip_x: !t.flip_x }))} disabled={!selected} />
+            <Tool icon="arrow-up" onPress={() => apply(() => ({ z_index: Math.max(0, ...zs) + 1 }))} disabled={!selected} />
+            <Tool icon="arrow-down" onPress={() => apply(() => ({ z_index: Math.min(0, ...zs) - 1 }))} disabled={!selected} />
+            <Tool icon="trash" onPress={remove} disabled={!selected} danger />
+          </View>
+}
           <View style={{ width: size }}>
             {unplaced.length === 0 ? (
               <View style={s.allPlaced}>
@@ -464,8 +477,8 @@ export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: 
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {unplaced.map((tp) => (
-                  <Pressable key={tp.id} onPress={() => add(tp)} style={({ pressed }) => [s.tray, pressed && { transform: [{ scale: 0.94 }] }]}>
-                    <Text style={{ fontSize: 30 }}>{catalog[tp.piece_id]?.emoji}</Text>
+                  <Pressable key={tp.id} onPress={() => add(tp)} style={({ pressed }) => [s.tray,compact&&{width:64,paddingVertical:6}, pressed && { transform: [{ scale: 0.94 }] }]}>
+                    <Text style={{ fontSize: compact?22:30 }}>{catalog[tp.piece_id]?.emoji}</Text>
                     <Text style={s.trayName} numberOfLines={1}>{translate(catalog[tp.piece_id]?.name_tr ?? '')}</Text>
                     <View style={s.trayAdd}><Ionicons name="add" size={12} color="#05281A" /></View>
                   </Pressable>
@@ -475,7 +488,57 @@ export function CanvasStudio({ ctx, size, onDraggingChange }: { ctx: Ctx; size: 
           </View>
         </>
       ) : (
-        <View style={{ gap: 12, width: size, alignItems: 'center' }}>
+        compact?<><Btn title={translate('Mimarı yönlendir')} size="sm" tone="ghost" onPress={()=>setToolsOpen(true)}/>
+          <Sheet visible={toolsOpen} onClose={()=>setToolsOpen(false)}>        <View style={{ gap: 12, width: size, alignItems: 'center' }}>
+          <Hint id="watcher" text={translate("Mimarı yönlendirmek için sesli butonlara veya emojilere dokun!")} />
+
+          {/* Sesli Yönlendirme Çipleri (Soundboard) */}
+          <View style={s.soundboardSection}>
+            <View style={s.soundboardHead}>
+              <Ionicons name="megaphone" size={13} color={colors.subtle} />
+              <Text style={s.soundboardLabel}>{translate("MİMARA SESLİ YÖNLENDİRME")}</Text>
+            </View>
+            <View style={s.phraseGrid}>
+              {SOUNDBOARD_PHRASES.map((item) => (
+                <Pressable
+                  key={item.text}
+                  onPress={() => sendSoundboard(item)}
+                  style={({ pressed }) => [s.phraseBtn, pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] }]}
+                >
+                  <Ionicons name={item.icon} size={14} color={colors.cyan} />
+                  <Text style={s.phraseText}>{translate(item.text)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          {/* Canlı Emoji Reaksiyonları */}
+          <View style={{ width: size, gap: 6, marginVertical: 4 }}>
+            <View style={s.soundboardHead}>
+              <Ionicons name="sparkles" size={13} color={colors.cyan} />
+              <Text style={s.soundboardLabel}>{translate("CANLI TEPKİLER")}</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.reactScroll}
+            >
+              {REACTIONS.map((item) => (
+                <Pressable
+                  key={item.emoji}
+                  onPress={() => sendReaction(item)}
+                  style={({ pressed }) => [
+                    s.react,
+                    pressed && { transform: [{ scale: 0.88 }], backgroundColor: alpha(colors.cyan, 0.25) },
+                  ]}
+                >
+                  <Text style={{ fontSize: 26 }}>{item.emoji}</Text>
+                  <Text style={s.reactLabel}>{translate(item.label)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View><Btn title={translate('Atölyeye dön')} tone="ghost" onPress={()=>setToolsOpen(false)}/></Sheet></>:        <View style={{ gap: 12, width: size, alignItems: 'center' }}>
           <Hint id="watcher" text={translate("Mimarı yönlendirmek için sesli butonlara veya emojilere dokun!")} />
 
           {/* Sesli Yönlendirme Çipleri (Soundboard) */}
@@ -564,7 +627,8 @@ const s = StyleSheet.create({
   emptyText: { color: colors.muted, fontWeight: '600', fontSize: 14 },
   toolbar: { flexDirection: 'row', gap: 7, justifyContent: 'space-between', marginVertical: 4 },
   tool: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth:44,
     height: 44,
     borderRadius: 14,
     backgroundColor: colors.glass,
