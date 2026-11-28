@@ -161,7 +161,8 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
         if(!mathCount)throw new Error(translate("Önce 1, 3 veya 5 soru seç."));
         await api.configureMathQuestions(mg.id,mathCount);
       }
-      await api.confirmBriefing(data.room.id);
+      if(mg.kind==='pong'&&process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim())await api.requestPongStart(data.room.id);
+      else await api.confirmBriefing(data.room.id);
     } catch (error) {
       show((error as Error).message, 'error');
     } finally {
@@ -259,7 +260,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   </Screen>;
   return (
     <Screen key={mg.id+String(isPreparing)} active={live&&!isPreparing}>
-      {live&&!isPreparing&&<PlayHeader ctx={ctx} left={left} label={mode.label} instructions={briefingInstructions} onPause={togglePause} busy={busy}/>}
+      {live&&!isPreparing&&<PlayHeader ctx={ctx} left={left} timerPending={mg.kind==='pong'&&mg.pong_bootstrap_pending} label={mode.label} instructions={briefingInstructions} onPause={togglePause} busy={busy}/>}
       <PlayArea active={live&&!isPreparing} viewportRef={viewportRef} onLayout={measure}>
       <ScrollView key={mg.id+':'+String(isPreparing)+':'+String(mg.kind === 'math_guess' && !live)} ref={scrollRef} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} scrollEnabled={!pongHolding && !(mg.kind === 'line_connect' && lineDrawing)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[{ flex: 1,minHeight:0 }, pongWebStyle]} contentContainerStyle={[s.scroll,live&&!isPreparing&&{gap:8,paddingTop:0,paddingBottom:4},pongWebStyle]} showsVerticalScrollIndicator={false}>
         {!live && <View ref={mg.kind==='pong'?undefined:anchorRef} collapsable={false} onLayout={measure}>

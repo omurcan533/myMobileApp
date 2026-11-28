@@ -39,7 +39,7 @@ export function createGameServer(gateway) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS,pongStartSyncVersion:1}));
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS,pongStartSyncVersion:2}));
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
   let closing = false;
@@ -58,6 +58,9 @@ export function createGameServer(gateway) {
   const broadcast = (match, message) => {
     for (const client of match.clients) send(client, message);
   };
+  // Database deadlines and simulation ticks must use the same clock, even when
+  // the Node host clock differs. Keep lease/network watchdogs on local wall time.
+  const matchNow = (match, wallTime = Date.now()) => wallTime + match.clockOffset;
   function closeMatch(match, code) {
     matches.delete(match.id);
     for (const client of match.clients) client.close(code);
@@ -77,7 +80,7 @@ export function createGameServer(gateway) {
     match.lastStep = limit;
   }
   function releaseClient(match, socket) {
-    const now = Date.now();
+    const now = matchNow(match);
     stepTo(match, now);
     for (const [flag, holder] of match.controls) {
       if (holder !== socket) continue;
@@ -86,23 +89,26 @@ export function createGameServer(gateway) {
       match.state[flag + 'At'] = new Date(now).toISOString();
     }
     match.clients.delete(socket);
-    if (!match.clients.size) match.idleSince = now;
+    if (!match.clients.size) match.idleSince = Date.now();
   }
   function loadMatch(id) {
     if (matches.has(id)) return Promise.resolve(matches.get(id));
     if (loading.has(id)) return loading.get(id);
     if (matches.size + loading.size >= MAX_MATCHES) throw new Error('server_full');
+    const requestedAt = Date.now();
     const pending = gateway.sync(id, owner).then(initial => {
       if (initial.status !== 'live') throw new Error('match_unavailable');
       const now = Date.now();
+      const databaseTime = Date.parse(initial.serverTime);
+      const clockOffset = Number.isFinite(databaseTime) ? databaseTime - (requestedAt + now) / 2 : 0;
       if(!Number.isFinite(Date.parse(initial.startsAt))||!Number.isFinite(Date.parse(initial.endsAt)))throw new Error('invalid_match_times');
       const match = {
         id, state: initial.state, paused: initial.paused,
         startsAt: Date.parse(initial.startsAt), endsAt: Date.parse(initial.endsAt),
-        lastStep: now, nextSync: now + CHECKPOINT_MS, lastSync: now,
+        clockOffset, lastStep: now + clockOffset, nextSync: now + CHECKPOINT_MS, lastSync: now,
         syncing: false, idleSince: now, clients: new Set(), controls: new Map(),
       };
-      clearControls(match.state, now);
+      clearControls(match.state, now + clockOffset);
       matches.set(id, match);
       return match;
     }).finally(() => loading.delete(id));
@@ -164,16 +170,17 @@ export function createGameServer(gateway) {
       }
 
       if (message.type === 'ping') {
-        if (typeof message.id === 'number') send(socket, { type: 'pong', id: message.id, serverTime: Date.now() });
+        if (typeof message.id === 'number') send(socket, { type: 'pong', id: message.id, serverTime: matchNow(match) });
         return;
       }
       if (message.type !== 'hold' || typeof message.pressed !== 'boolean') return;
+      const gameTime = matchNow(match, now);
       const slot = controlSlot(match.state, player, message.direction);
-      if (!slot || match.paused || now < match.startsAt || now >= match.endsAt) return;
+      if (!slot || match.paused || gameTime < match.startsAt || gameTime >= match.endsAt) return;
       if (!message.pressed && match.controls.get(slot.flag) !== socket) return;
-      stepTo(match, now);
+      stepTo(match, gameTime);
       match.state[slot.flag] = message.pressed;
-      match.state[slot.flag + 'At'] = new Date(now).toISOString();
+      match.state[slot.flag + 'At'] = new Date(gameTime).toISOString();
       if (message.pressed) {
         match.state['controller' + slot.side] = player;
         match.controls.set(slot.flag, socket);
@@ -200,7 +207,7 @@ export function createGameServer(gateway) {
       if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt))throw new Error('invalid_match_times');
       if (result.paused !== match.paused) {
         match.state = result.state;
-        match.lastStep = Date.now();
+        match.lastStep = matchNow(match);
         match.controls.clear();
         clearControls(match.state, match.lastStep);
       }
@@ -223,10 +230,10 @@ export function createGameServer(gateway) {
         closeMatch(match, 1012);
         continue;
       }
-      stepTo(match, now);
+      stepTo(match, matchNow(match, now));
       if (frame % 2 === 0) broadcast(match, { type: 'frame', state: match.state, paused: match.paused });
       if (!match.syncing && (now >= match.nextSync ||
-        (!match.paused && (now >= match.endsAt || Math.max(match.state.scoreA, match.state.scoreB) >= 5)))) {
+        (!match.paused && (matchNow(match, now) >= match.endsAt || Math.max(match.state.scoreA, match.state.scoreB) >= 5)))) {
         void checkpoint(match, now);
       }
     }

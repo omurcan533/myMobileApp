@@ -4,12 +4,12 @@ type FriendScore = {player_id:string;correct:number;attempts:number};
 type AgeScore = {player_id:string;correct:number;total:number};
 
 export function shortMatchRecap(results: GameResults, en = false): string {
-  const score = `A ${results.teams.A.score}–${results.teams.B.score} B`;
-  if (!results.official_winner) return en ? `${score}: A tie; even the trophy refused to pick a side.` : `${score}: Berabere; kupa bile taraf tutamadı.`;
+  const score = `A: ${results.teams.A.score} – B: ${results.teams.B.score}`;
+  if (!results.official_winner) return en ? `${score} · A tie; even the trophy refused to pick a side.` : `${score} · Berabere; kupa bile taraf tutamadı.`;
   const winner = results.official_winner;
   const loser = winner === 'A' ? 'B' : 'A';
-  return en ? `${score}: Team ${winner} takes the trophy, Team ${loser} starts collecting rematch excuses.`
-    : `${score}: Takım ${winner} kupayı aldı, Takım ${loser} rövanş bahanesi arıyor.`;
+  return en ? `${score} · Team ${winner} takes the trophy, Team ${loser} starts collecting rematch excuses.`
+    : `${score} · Takım ${winner} kupayı aldı, Takım ${loser} rövanş bahanesi arıyor.`;
 }
 
 /** Stable during rerenders, varied by match and seat; claims use only personal records. */

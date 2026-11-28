@@ -151,3 +151,33 @@ test('Pong honors a refreshed startup time and starts itself without a pause tog
   assert.ok(frames.filter(f=>Date.parse(f.tick)<actualStart).every(f=>f.x===0.5));
  }finally{socket.close();await server.close();}
 });
+
+test('Pong starts after engine readiness with a database clock ten seconds ahead of Node', {timeout:6000},async()=>{
+ let startsAt,endsAt;
+ const server=createGameServer({
+  player:async()=> 'alice',
+  async sync(_id,_owner,packet){
+   if(!packet){await delay(250);startsAt=Date.now()+10_000+600;endsAt=startsAt+300_000;}
+   return {status:'live',state:packet??state(),paused:false,serverTime:new Date(Date.now()+10_000).toISOString(),
+    startsAt:new Date(startsAt).toISOString(),endsAt:new Date(endsAt).toISOString()};
+  },
+ });
+ await new Promise(resolve=>server.server.listen(0,'127.0.0.1',resolve));
+ const socket=new WebSocket('ws://127.0.0.1:'+server.server.address().port+'/pong');
+ const messages=[];socket.addEventListener('message',event=>messages.push(JSON.parse(event.data)));
+ const check=async predicate=>{const until=Date.now()+2200;while(!predicate()&&Date.now()<until)await delay(15);assert.ok(predicate());};
+ try{
+  await once(socket,'open');socket.send(JSON.stringify({type:'join',match:id,token:'alice'}));
+  await check(()=>messages.some(m=>m.type==='frame'));
+  const frames=()=>messages.filter(m=>m.type==='frame');
+  assert.equal(frames()[0].state.x,0.5);
+  const connected=Date.now();
+  socket.send(JSON.stringify({type:'ping',id:42}));await check(()=>messages.some(m=>m.type==='pong'));
+  assert.ok(Math.abs(messages.find(m=>m.type==='pong').serverTime-Date.now()-10_000)<200);
+  await check(()=>frames().some(m=>Math.abs(m.state.x-0.5)>0.02));
+  assert.ok(Date.now()-connected<1500,'a clock difference cannot add ten seconds before physics');
+  assert.equal(endsAt-startsAt,300_000);
+  socket.send(JSON.stringify({type:'hold',direction:-1,pressed:true}));
+  await check(()=>frames().at(-1).state.ay<0.47);
+ }finally{socket.close();await server.close();}
+});

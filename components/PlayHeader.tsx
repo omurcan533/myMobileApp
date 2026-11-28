@@ -10,8 +10,8 @@ import type { Ctx } from '../lib/types';
 
 export { PlayArea, usePlaySize } from './PlayLayout';
 
-export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, busy = false, hideLabel=false }: {
-  ctx: Ctx; left: number; label: string; instructions: string; onPause: () => void; onJoker?: () => void; busy?: boolean; hideLabel?:boolean;
+export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, busy = false, hideLabel=false, timerPending=false }: {
+  ctx: Ctx; left: number; label: string; instructions: string; onPause: () => void; onJoker?: () => void; busy?: boolean; hideLabel?:boolean; timerPending?:boolean;
 }) {
   const [open, setOpen] = useState(false);
   const mine = ctx.me.team_side ?? 'A';
@@ -26,8 +26,8 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
         <Text style={styles.separator}>–</Text>
         <Text style={[styles.team, { color: teamColor(other) }]}>{translate("Rakip")} {ctx.data.teams.find(team => team.side === other)?.score ?? 0}</Text>
       </Pressable>
-      <Text accessibilityLabel={format("Kalan süre {0} saniye", seconds)}
-        style={[styles.time, seconds < 10 && { color: colors.red }]}>{time}</Text>
+      <Text accessibilityLabel={timerPending?translate('Maç süresi sunucu hazır olunca başlayacak'):format("Kalan süre {0} saniye", seconds)}
+        style={[styles.time, !timerPending&&seconds < 10 && { color: colors.red }]}>{timerPending?'—:—':time}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={translate("Oyun menüsü ve kurallar")}
         onPress={() => setOpen(true)} style={styles.menu}>
         <Ionicons name="ellipsis-horizontal" color={colors.text} size={22} />

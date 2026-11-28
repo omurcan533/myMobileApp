@@ -27,7 +27,7 @@ test('friendship and age remarks only use this player’s recorded attempts',()=
 test('winner and tie summaries retain the score without a speech',()=>{
  for(const en of [false,true])for(const winner of ['A','B',null]){
   const line=shortMatchRecap({official_winner:winner,teams:{A:{score:8},B:{score:7}}},en);
-  assert.ok(line.includes('8–7'));assert.ok(line.length<130);assert.ok(!line.includes('\n'));
+  assert.ok(line.startsWith('A: 8 – B: 7 · '));assert.ok(line.length<130);assert.ok(!line.includes('\n'));
  }
 });
 test('players with identical results get distinct short quips without rerender randomness',()=>{

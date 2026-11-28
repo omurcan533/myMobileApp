@@ -38,6 +38,7 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Senin takımın": "Your team",
   "Rakip takım": "Opposing team",
   "Maçın özeti": "Match recap",
+  "Maç süresi sunucu hazır olunca başlayacak": "The match clock starts when the server is ready",
   "Tasarım oylaması": "Design vote",
   "Bu seçim eğlence içindir; maç puanını değiştirmez.": "This vote is for fun; it does not affect the match score.",
   "Ödül törenini izle": "Watch the awards",

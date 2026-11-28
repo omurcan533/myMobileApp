@@ -44,6 +44,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const compactControls=screenHeight<780;
  const matchSeconds=Math.max(0,Math.ceil((Date.parse(data.room.phase_ends_at??'')-serverNow())/1000));
  const dedicated=Boolean(pongServerUrl && live && mg.starts_at);
+ const waitingForServer=dedicated&&mg.pong_bootstrap_pending===true;
  const socketRef=useRef<WebSocket|null>(null);
  const [socketReady,setSocketReady]=useState(false);
  const pongClockOffset=useRef<number|null>(null);
@@ -96,8 +97,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const playerName=(id?:string)=>players.find(p=>p.id===id)?.nickname??loc('Oyuncu','Player');
 
  const goAt=mg.starts_at?Date.parse(mg.starts_at):0;
- const countdown=live&&goAt?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
- const active=live&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
+ const countdown=live&&goAt&&!waitingForServer?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
+ const active=live&&!waitingForServer&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
  const myIds=players.filter(p=>p.user_id===me.user_id).map(p=>p.id);
  if(!myIds.includes(me.id))myIds.push(me.id);
  const mySlot=state?(['a1','a2','b1','b2'] as const).find(k=>myIds.includes(state[k])):undefined;
@@ -408,7 +409,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
   <Card accent={colors.cyan} style={[styles.gameCard,area.active&&{padding:8,gap:5}]}>
    {!area.active&&<View style={styles.matchHeading}>
     <Eyebrow color={colors.cyan}>{loc('PONG DÜELLOSU','PONG DUEL')}</Eyebrow>
-    {live&&mg.starts_at&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
+    {live&&mg.starts_at&&!waitingForServer&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
    </View>}
    {mySide&&live&&<View style={{padding:12,backgroundColor:colors.bg2,borderRadius:14,gap:4}}>
     <Text style={{color:mySide==='A'?colors.teamA:colors.teamB,fontWeight:'700',fontSize:16}}>{rotated?(mySide==='A'?loc('↑ Üstteki çubuk sende','↑ You control the top paddle'):loc('Alttaki çubuk sende ↓','You control the bottom paddle ↓')):mySide==='A'?loc('← Soldaki çubuk sende','← You control the left paddle'):loc('Sağdaki çubuk sende →','You control the right paddle →')}</Text>
@@ -437,12 +438,12 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
     })}
    </View>
    {modeChooser}
-   {dedicated&&!socketReady&&!serverFinished&&<Muted>{loc('Oyun sunucusuna bağlanılıyor…','Connecting to the game server…')}</Muted>}
+   {waitingForServer?<Muted>{loc('Oyun sunucusu hazırlanıyor. Maç süresi henüz başlamadı.','Preparing the game server. The match clock has not started yet.')}</Muted>:dedicated&&!socketReady&&!serverFinished&&<Muted>{loc('Oyun sunucusuna bağlanılıyor…','Connecting to the game server…')}</Muted>}
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
    {mg.starts_at && state ? (
     <View style={styles.arenaContainer}>
      <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} mySide={mySide} allowedDirections={directions} held={held}/>
-     {countdown>0&&<View pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
+     {countdown>0&&(!dedicated||socketReady)&&<View pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
      {goal&&<View pointerEvents="none" style={styles.goalOverlay}><Title size={19}>⚽ {loc('GOOOL! TAKIM','GOAL! TEAM')} {goal.side} 🎉</Title></View>}
     </View>
    ) : !state ? <Muted>{loc('Maç hazırlanıyor…','Preparing match…')}</Muted> : null}

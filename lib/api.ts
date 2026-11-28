@@ -142,6 +142,7 @@ export const api = {
   advance: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game', { p_room: room }),
   advanceHost: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game_host', { p_room: room }),
   confirmBriefing: (room: string) => rpc<void>('confirm_briefing', { p_room: room }),
+  requestPongStart: (room: string) => rpc<void>('request_pong_start', { p_room: room }),
   submitAnswer: (round: string, body: string) =>
     rpc<{ correct?: boolean; locked_until?: string; suggested?: boolean }>('submit_answer', { p_round: round, p_body: body }),
   submitFinal: (round: string, body: string) =>

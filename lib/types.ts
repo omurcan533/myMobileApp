@@ -159,6 +159,7 @@ export interface Minigame {
   target_num?: number | null;
   pong_state?: Record<string, any> | null;
   pong_orientation?: 'classic' | 'rotated';
+  pong_bootstrap_pending?: boolean;
   rematch_approved_at?: string | null;
   math_state?: {count:1|3|5;index:number;prompts:string[]} | null;
   line_connect_state?: Record<string, any> | null;

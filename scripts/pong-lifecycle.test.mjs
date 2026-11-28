@@ -150,3 +150,23 @@ test('a clock correction cannot strand Pong at the end of the initial countdown'
  }finally{h.close();}
  assert.equal(h.timers.size,0);
 });
+
+test('Pong shows connection waiting without a fake countdown or playable controls, then starts after readiness',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});try{
+  h.props.mg.pong_bootstrap_pending=true;
+  h.render();await flush();const socket=h.sockets[0];socket.onopen();
+  socket.message({type:'frame',state:frame(20000),paused:false});
+  let tree=h.render();
+  assert.match(JSON.stringify(tree),/The match clock has not started yet/);
+  assert.equal(nodes(tree,'PongArena')[0].props.playing,false);
+  assert.ok(nodes(tree,'Pressable').filter(n=>n.props.onPressIn).every(n=>n.props.disabled));
+  assert.ok(!JSON.stringify(tree).includes('Get ready! Match starting'));
+  h.props.mg={...h.props.mg,pong_bootstrap_pending:false,starts_at:new Date(23000).toISOString()};
+  tree=h.render();assert.ok(JSON.stringify(tree).includes('Get ready! Match starting'));
+  assert.equal(nodes(tree,'PongArena')[0].props.playing,false);
+  h.setServerClock(23100);[...h.timers.values()].find(timer=>timer.ms===120).fn();
+  tree=h.render();assert.equal(nodes(tree,'PongArena')[0].props.playing,true);
+  assert.ok(nodes(tree,'Pressable').filter(n=>n.props.onPressIn).every(n=>!n.props.disabled));
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
