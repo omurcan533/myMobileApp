@@ -67,10 +67,9 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
         ctx.me.is_host ? <Btn title={allReady ? translate("Herkes hazır · Başlat") : translate("Diğer oyuncular bekleniyor…")}
           tone="success" loading={busy} disabled={!allReady || disabled || ctx.data.room.paused} onPress={() => { void start(); }} /> :
         <Muted style={{ textAlign: 'center' }}>{allReady ? translate("Herkes hazır. Kurucu başlatacak.") : translate("Hazırsın. Diğer oyuncular hazırlanıyor.")}</Muted>}
-      {ready.mineReady && <Pressable accessibilityRole="button" style={styles.undo}
-        disabled={ready.saving || busy} onPress={() => { void ready.setReady(false); }}>
-        <Text style={styles.undoText}>{translate("Hazırlığımı geri al")}</Text>
-      </Pressable>}
+      {ready.mineReady && <Btn title={translate("Hazırlığımı geri al")} tone="ghost" size="sm" icon="arrow-undo-outline"
+        disabled={ready.saving || busy} loading={ready.saving} style={{backgroundColor:colors.surface2,borderColor:colors.borderLight}}
+        onPress={() => { void ready.setReady(false); }}/>}
     </View>
     <Sheet visible={menu} onClose={() => setMenu(false)}>
       <Title size={22}>{translate("Oyun Menüsü")}</Title>
@@ -91,7 +90,5 @@ const styles = StyleSheet.create({
   task: { color: colors.textSoft, fontSize: 21, lineHeight: 29 },
   footer: { gap: 8, paddingVertical: 8 },
   readiness: { color: colors.muted, fontSize: 13, textAlign: 'center' },
-  undo: { minHeight: 38, alignItems: 'center', justifyContent: 'center' },
-  undoText: { color: colors.muted, fontSize: 12 },
   error: { color: colors.red, fontSize: 13, textAlign: 'center' },
 });

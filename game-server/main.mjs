@@ -39,7 +39,7 @@ export function createGameServer(gateway) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS}));
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS,pongStartSyncVersion:1}));
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
   let closing = false;
@@ -95,6 +95,7 @@ export function createGameServer(gateway) {
     const pending = gateway.sync(id, owner).then(initial => {
       if (initial.status !== 'live') throw new Error('match_unavailable');
       const now = Date.now();
+      if(!Number.isFinite(Date.parse(initial.startsAt))||!Number.isFinite(Date.parse(initial.endsAt)))throw new Error('invalid_match_times');
       const match = {
         id, state: initial.state, paused: initial.paused,
         startsAt: Date.parse(initial.startsAt), endsAt: Date.parse(initial.endsAt),
@@ -195,6 +196,8 @@ export function createGameServer(gateway) {
         closeMatch(match, 1012);
         return;
       }
+      const startsAt=Date.parse(result.startsAt),endsAt=Date.parse(result.endsAt);
+      if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt))throw new Error('invalid_match_times');
       if (result.paused !== match.paused) {
         match.state = result.state;
         match.lastStep = Date.now();
@@ -202,7 +205,8 @@ export function createGameServer(gateway) {
         clearControls(match.state, match.lastStep);
       }
       match.paused = result.paused;
-      match.endsAt = Date.parse(result.endsAt);
+      match.startsAt = startsAt;
+      match.endsAt = endsAt;
       match.lastSync = now;
     } catch {
       // The lease must remain valid before this instance can send more frames.

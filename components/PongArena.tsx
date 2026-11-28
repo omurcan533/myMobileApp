@@ -82,24 +82,24 @@ export const PongArena=memo(function PongArena({state,width,height,orientation='
  },[width,height,orientation,rotated,paddleHeight,ballX,ballY,leftY,rightY,renderDelayMs,now,onPresentedScore]);
  if(!state)return null;
  return <View style={[styles.board,{width,height}]}>
-  <View style={[styles.midline,rotated?{top:height/2,bottom:undefined,left:0,right:0,borderLeftWidth:0,borderTopWidth:2}:{left:width/2}]} />
+  <View style={[styles.midline,rotated?{top:height/2,left:0,right:0,borderTopWidth:2}:{left:width/2,top:0,bottom:0,borderLeftWidth:2}]} />
   <View style={[styles.circle,{left:width/2-25,top:height/2-25}]} />
   {mySide && <View pointerEvents="none" style={[
     styles.controlledEdge,
     {backgroundColor:alpha(mySide==='A'?colors.teamA:colors.teamB,0.18)},
-    rotated?{left:0,right:0,width:undefined,height:26,top:mySide==='A'?0:undefined,bottom:mySide==='B'?0:undefined}:mySide==='A'?{left:0}:{right:0},
+    rotated?(mySide==='A'?{left:0,right:0,height:26,top:0}:{left:0,right:0,height:26,bottom:0}):mySide==='A'?{left:0,top:0,bottom:0,width:26}:{right:0,top:0,bottom:0,width:26},
   ]} />}
-  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamA},rotated?{top:8,left:0,width:paddleHeight,height:10,transform:[{translateX:leftY}]}:{left:8,height:paddleHeight,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
-  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamB},rotated?{top:undefined,bottom:8,left:0,width:paddleHeight,height:10,transform:[{translateX:rightY}]}:{right:8,height:paddleHeight,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamA},rotated?{top:8,left:0,width:paddleHeight,height:10,transform:[{translateX:leftY}]}:{left:8,top:0,width:10,height:paddleHeight,transform:[{translateY:leftY}]},mySide==='A'&&styles.controlledPaddle]} />
+  <Animated.View style={[styles.paddle,{backgroundColor:colors.teamB},rotated?{bottom:8,left:0,width:paddleHeight,height:10,transform:[{translateX:rightY}]}:{right:8,top:0,width:10,height:paddleHeight,transform:[{translateY:rightY}]},mySide==='B'&&styles.controlledPaddle]} />
   <Animated.View style={[styles.ball,{transform:[{translateX:ballX},{translateY:ballY}]}]} />
  </View>;
 });
 const styles=StyleSheet.create({
  board:{alignSelf:'center',backgroundColor:'#07172C',borderWidth:2,borderColor:'#607793',borderRadius:14,overflow:'hidden'},
- midline:{position:'absolute',top:0,bottom:0,borderLeftWidth:2,borderStyle:'dashed',borderColor:alpha('#FFFFFF',0.28)},
+ midline:{position:'absolute',borderStyle:'dashed',borderColor:alpha('#FFFFFF',0.28)},
  circle:{position:'absolute',width:50,height:50,borderWidth:1,borderColor:alpha('#FFFFFF',0.16),borderRadius:25},
- controlledEdge:{position:'absolute',top:0,bottom:0,width:26},
+ controlledEdge:{position:'absolute'},
  controlledPaddle:{borderWidth:2,borderColor:'#FFFFFF'},
- paddle:{position:'absolute',top:0,width:10,borderRadius:6},
+ paddle:{position:'absolute',borderRadius:6},
  ball:{position:'absolute',top:0,left:0,width:12,height:12,borderRadius:6,backgroundColor:'#FFFFFF'}
 });

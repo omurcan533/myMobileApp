@@ -130,3 +130,24 @@ test('two players and a spectator receive authoritative WebSocket frames and onl
     await server.close();
   }
 });
+
+test('Pong honors a refreshed startup time and starts itself without a pause toggle', {timeout:7000}, async()=>{
+ const started=Date.now();
+ const actualStart=started+1000;
+ const server=createGameServer({
+  player:async()=> 'alice',
+  sync:async(_id,_owner,packet)=>({status:'live',state:packet??state(),paused:false,
+   // A later checkpoint corrects the initial cached countdown boundary.
+   startsAt:new Date(packet?actualStart:started+60_000).toISOString(),endsAt:new Date(started+30_000).toISOString()}),
+ });
+ await new Promise(resolve=>server.server.listen(0,'127.0.0.1',resolve));
+ const socket=new WebSocket('ws://127.0.0.1:'+server.server.address().port+'/pong');
+ const frames=[];socket.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.state)frames.push(m.state);});
+ try{
+  await once(socket,'open');socket.send(JSON.stringify({type:'join',match:id,token:'alice'}));
+  const end=Date.now()+3500;
+  while(Date.now()<end&&!frames.some(f=>Math.abs(f.x-0.5)>0.03))await delay(20);
+  assert.ok(frames.some(f=>Math.abs(f.x-0.5)>0.03),'updated metadata must unlock physics');
+  assert.ok(frames.filter(f=>Date.parse(f.tick)<actualStart).every(f=>f.x===0.5));
+ }finally{socket.close();await server.close();}
+});

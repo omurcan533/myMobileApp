@@ -1,5 +1,10 @@
 // English counterparts for authored UI copy. Never apply this dictionary to player-entered text.
 export const ENGLISH_COPY: Record<string, string> = {
+  "Toplam puan": "Total score",
+  "Bu tur: {0}": "This round: {0}",
+  "+0 puan": "+0 points",
+  "Kazanan": "Winner",
+  "Aşağı sürükle veya dokunarak kapat": "Drag down or tap to close",
   "Mimarsın · Parçaları yerleştir.": "You are the architect · Place the pieces.",
   "Mimar: {0} · Takımına yol göster.": "Architect: {0} · Guide your team.",
   "Üstteki çubuğu sağa veya sola hareket ettirmek için basılı tut.": "Hold a button to move the top paddle left or right.",

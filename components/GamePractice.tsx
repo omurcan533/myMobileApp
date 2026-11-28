@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { format, translate } from '../lib/i18n';
@@ -81,13 +82,13 @@ function PracticeBoard({ kind, variant,rotated=false }: { kind: MinigameKind; va
       <View style={styles.pong}>
         <Text style={[styles.you,rotated&&{top:35}]}>{translate("SEN")}</Text>
         <View style={[styles.paddle,rotated?{top:12,left:`${8+position*0.65}%`,width:42,height:7}:{ top: 24 + position * 0.7 }]} />
-        <View style={[styles.otherPaddle,rotated&&{top:undefined,bottom:12,left:'50%',right:undefined,width:42,height:7}]} />
+        <View style={[styles.otherPaddle,rotated?{bottom:12,left:'50%',width:42,height:7}:{top:65,right:12,width:7,height:42}]} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {([-1, 1] as const).map(direction => <Pressable key={direction} style={styles.move}
           accessibilityRole="button" accessibilityLabel={rotated?(direction===-1?translate("Sol"):translate("Sağ")):direction === -1 ? translate("Yukarı") : translate("Aşağı")}
           onPressIn={() => move(direction)} onPressOut={stopMovement}>
-          <Text style={{ color: colors.text }}>{rotated?(direction===-1?'←':'→'):direction === -1 ? '↑' : '↓'}</Text>
+          <Ionicons name={rotated?(direction===-1?'arrow-back':'arrow-forward'):direction===-1?'arrow-up':'arrow-down'} size={24} color={colors.text} style={styles.directionIcon} />
         </Pressable>)}
       </View>
     </Card>;
@@ -133,7 +134,8 @@ const styles = StyleSheet.create({
   needle: { position: 'absolute', top: 0, bottom: 0, width: 4, borderRadius: 4, backgroundColor: colors.text },
   pong: { height: 150, backgroundColor: colors.bg2, borderRadius: 16 },
   paddle: { position: 'absolute', width: 7, height: 42, backgroundColor: colors.teamA, left: 12, borderRadius: 6 },
-  otherPaddle: { position: 'absolute', top: 65, width: 7, height: 42, backgroundColor: colors.teamB, right: 12, borderRadius: 6 },
+  otherPaddle: { position: 'absolute', backgroundColor: colors.teamB, borderRadius: 6 },
   you: { position: 'absolute', top: 5, left: 10, fontSize: 11, color: colors.teamA },
-  move: { flex: 1, minHeight: 48, backgroundColor: colors.bg2, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  directionIcon: {width:24,height:24,lineHeight:24,textAlign:'center'},
+  move: { flex: 1, flexBasis:0, minHeight: 48, backgroundColor: colors.bg2, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

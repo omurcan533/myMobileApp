@@ -1086,6 +1086,29 @@ export function Sheet({ visible, onClose, children, centered }: {
   visible: boolean; onClose: () => void; children: React.ReactNode; centered?: boolean;
 }) {
   const scrollRef = useRef<ScrollView>(null);
+  const [dragY]=useState(()=>new Animated.Value(0));
+  const closeRef=useRef(onClose);
+  useEffect(()=>{closeRef.current=onClose;},[onClose]);
+  useEffect(()=>{if(visible)dragY.setValue(0);},[visible,dragY]);
+  /* eslint-disable react-hooks/refs -- PanResponder stores these callbacks; the close ref is read only when a gesture ends. */
+  const handlePan=useMemo(()=>{
+    const restore=()=>Animated.spring(dragY,{toValue:0,useNativeDriver:true,tension:100,friction:16}).start();
+    const claim=(_event:GestureResponderEvent,gesture:{numberActiveTouches:number;dy:number;dx:number})=>gesture.numberActiveTouches===1&&Math.abs(gesture.dy)>4&&Math.abs(gesture.dy)>Math.abs(gesture.dx);
+    return PanResponder.create({
+      onMoveShouldSetPanResponder:claim,
+      onMoveShouldSetPanResponderCapture:claim,
+      onPanResponderGrant:()=>dragY.stopAnimation(),
+      onPanResponderMove:(_event,gesture)=>dragY.setValue(Math.max(0,gesture.dy)),
+      onPanResponderRelease:(_event,gesture)=>{
+        if(gesture.dy>=72||(gesture.dy>=18&&gesture.vy>=0.8))closeRef.current();
+        // A caller may decline closing while saving; keep the panel visible then.
+        restore();
+      },
+      onPanResponderTerminate:restore,
+      onPanResponderTerminationRequest:()=>false,
+    });
+  },[dragY]);
+  /* eslint-enable react-hooks/refs */
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -1125,10 +1148,14 @@ export function Sheet({ visible, onClose, children, centered }: {
       <KeyboardAvoidingView style={[{flex:1}, Platform.OS==='web' && viewport ? {position:'absolute',left:0,right:0,top:viewport.top,height:viewport.height} : null]} behavior={Platform.OS==='ios'?'padding':undefined}>
         <View style={[s.backdrop, centered ? { justifyContent: 'center', padding: 24 } : { justifyContent: 'flex-end' }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-          <View style={[centered ? s.dialog : s.sheet,{maxHeight:'90%',minHeight:0,flexShrink:1}]}>
-            {!centered && <View style={s.handle} />}
+          <Animated.View style={[centered ? s.dialog : s.sheet,{maxHeight:'90%',minHeight:0,flexShrink:1,transform:[{translateY:dragY}]}]}>
+            {!centered && <View testID="sheet-drag-handle" {...handlePan.panHandlers}
+              style={[s.handleArea,Platform.OS==='web'?({touchAction:'none'} as ViewStyle):null]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={translate('Aşağı sürükle veya dokunarak kapat')} onPress={onClose}
+                style={{alignSelf:'stretch',height:'100%',alignItems:'center',justifyContent:'center'}}><View pointerEvents="none" style={s.handle}/></Pressable>
+            </View>}
             <ScrollView ref={scrollRef} style={{flexShrink:1,minHeight:0}} contentContainerStyle={{gap:12,paddingBottom:12}} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -1330,7 +1357,8 @@ const s = StyleSheet.create({
     backgroundColor: '#0A1428', borderTopLeftRadius: 34, borderTopRightRadius: 34, borderWidth: 1, borderBottomWidth: 0,
     borderColor: colors.borderLight, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 38, gap: 14,
   },
-  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.borderLight, alignSelf: 'center', marginBottom: 6 },
+  handleArea:{height:36,alignSelf:'stretch',alignItems:'center',justifyContent:'center',marginTop:-8},
+  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.borderLight },
 
   toast: {
     position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(8,16,32,0.96)',

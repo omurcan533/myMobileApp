@@ -131,3 +131,8 @@ test('unavailable initial readiness exposes an error and retry instead of an unu
   assert.equal(h.refreshes, 1);
   assert.equal(h.starts, 0);
 });
+test('readiness can be undone from a visible secondary button',async()=>{
+ const h=mount();const undo=button(h.render(),'Hazırlığımı geri al');
+ assert.equal(undo.tone,'ghost');assert.equal(undo.disabled,false);
+ press(undo);await flush();assert.deepEqual(h.writes,[false]);
+});

@@ -109,10 +109,16 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
 
  useEffect(()=>{
   if(!live||!goAt)return;
-  const remaining=Math.max(0,goAt-serverNow());
-  const interval=remaining>0?setInterval(()=>setClock(serverNow()),120):undefined;
-  const boundary=setTimeout(()=>{if(interval)clearInterval(interval);setClock(serverNow());},remaining+1);
-  return ()=>{if(interval)clearInterval(interval);clearTimeout(boundary);};
+  // Clock synchronization can move the estimated boundary after scheduling.
+  // Stop polling only when the current server estimate actually passes it.
+  const update=()=>{
+   const current=serverNow();
+   setClock(current);
+   if(current>=goAt){clearInterval(interval);clearTimeout(boundary);}
+  };
+  const interval=setInterval(update,120);
+  const boundary=setTimeout(update,Math.max(0,goAt-serverNow())+1);
+  return ()=>{clearInterval(interval);clearTimeout(boundary);};
  },[live,goAt]);
  const scoreA=dedicated&&active ? presentedScore?.a??0 : state?.scoreA;
  const scoreB=dedicated&&active ? presentedScore?.b??0 : state?.scoreB;

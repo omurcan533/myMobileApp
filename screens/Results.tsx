@@ -1,3 +1,4 @@
+import { TeamScoreCards } from '../components/TeamScoreCards';
 import { getLanguage, translate, useLanguage, format, languageLocale } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -205,13 +206,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
         <Title size={32} color={champColor}>{champ?format('{0} kazandı',teamName(champ)):translate('Berabere!')}</Title>
         <Text style={s.body}>{champ?(champ===me.team_side?translate('Tebrikler, sizin takımınız kazandı.'):translate('Bu maç rakibin. Rövanşta yeniden deneyin.')):translate('İki takım da aynı puanı topladı.')}</Text>
       </View>
-      <View style={s.scores}>
-        {(['A','B'] as const).map(side=><View key={side} style={[s.scoreCard,{borderColor:teamColor(side),backgroundColor:alpha(teamColor(side),side===champ?0.13:0.04)}]}>
-          <Text style={{fontSize:14,color:teamColor(side),fontWeight:'600'}}>{teamName(side)}</Text>
-          <Text display style={{fontSize:36,color:teamColor(side),fontWeight:'700'}}>{res.teams[side].score}</Text>
-          <Text style={s.small}>{side===me.team_side?translate('Senin takımın'):translate('Rakip takım')}</Text>
-        </View>)}
-      </View>
+      <TeamScoreCards mySide={me.team_side} winner={champ} scores={{A:res.teams.A.score,B:res.teams.B.score}}/>
       <View style={{gap:8,paddingVertical:8}}>
         <Text style={s.sectionTitle}>{translate('Maçın özeti')}</Text>
         <Text style={s.body}>{shortMatchRecap(res,getLanguage()==='en')}</Text>
@@ -276,8 +271,6 @@ const s=StyleSheet.create({
   center:{flex:1,gap:14,alignItems:'center',justifyContent:'center'},
   bigIcon:{width:80,height:80,borderRadius:40,alignItems:'center',justifyContent:'center',backgroundColor:colors.surface},
   winner:{gap:10,borderWidth:2,borderRadius:20,padding:20},
-  scores:{flexDirection:'row',gap:12},
-  scoreCard:{flex:1,gap:5,padding:16,borderRadius:16,borderWidth:1},
   body:{fontSize:14,lineHeight:23,fontWeight:'400',color:colors.textSoft},
   small:{fontSize:12,lineHeight:18,fontWeight:'400',color:colors.muted},
   sectionTitle:{fontSize:18,lineHeight:24,fontWeight:'600',color:colors.text},

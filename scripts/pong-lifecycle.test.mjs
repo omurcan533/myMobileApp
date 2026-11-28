@@ -22,7 +22,7 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   close(){this.readyState=3;this.onclose?.();}
   message(message){this.onmessage?.({data:JSON.stringify(message)});}
  };
- let index=0,dirty=false,nextTimer=1,subscriptions=0,removed=0;
+ let index=0,dirty=false,nextTimer=1,subscriptions=0,removed=0,serverClock=20000;
  const equal=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
  const react={__esModule:true,Fragment:'Fragment',memo:f=>f,
   createElement:(type,props,...children)=>({type,props:{...props,children}}),
@@ -43,7 +43,7 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   '../lib/api':{api:{setPongOrientation:async(...args)=>calls.push(['orientation',...args])}},
   react,'react-native':{Platform:{OS:'web'},Pressable:'Pressable',View:'View',StyleSheet:{create:x=>x},useWindowDimensions:()=>({width:390,height:844})},
   '../lib/i18n':{useLanguage(){},getLanguage:()=> 'en'},'../lib/supabase':{supabase},'./PongArena':{PongArena:'PongArena'},
-  '../lib/serverTime':{serverNow:()=>20000},'./ui':new Proxy({},{get:(_,k)=>k}),
+  '../lib/serverTime':{serverNow:()=>serverClock},'./ui':new Proxy({},{get:(_,k)=>k}),
   '../lib/theme':{alpha:()=>'',colors:{cyan:'#fff',gold:'#fff',mint:'#fff'}},'./PlayLayout':{usePlaySize:()=>({active:false})},
   '../lib/pongDiagnostics':{createPongDiagnostics:()=>()=>{}},
  };
@@ -54,6 +54,7 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
  const me={id:'a',user_id:'ua',nickname:'A',team_side:'A',is_host:false};
  const props={live,mg:{id:'game',starts_at:startsAt,pong_state:frame(1000)},ctx:{me,data:{room:{paused:false,phase_ends_at:new Date(300000).toISOString()},players:[me,{id:'b',user_id:'ub',nickname:'B',team_side:'A'},{id:'c',nickname:'C',team_side:'B'}]}}};
  return {props,calls,timers,sockets,
+  setServerClock(value){serverClock=value;},
   get subscriptions(){return subscriptions;},get removed(){return removed;},
   broadcast:state=>listeners.get('pong_frame')({payload:{state}}),
   render(){let tree;let attempts=0;do{dirty=false;index=0;tree=exports.PongMatch(props);assert.ok(++attempts<10,'render must settle');}while(dirty);for(const [i,e]of pending){slots[i]?.cleanup?.();slots[i]={deps:e.deps,cleanup:e.fn()};}pending.clear();return tree;},
@@ -132,6 +133,20 @@ test('dedicated Pong sends controls over the socket and ignores legacy broadcast
   socket.message({type:'finished',state:frame(6000,{scoreA:5})});
   assert.equal(nodes(h.render(),'PongArena')[0].props.state.scoreA,5);
   assert.deepEqual(h.calls,[]);
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+test('a clock correction cannot strand Pong at the end of the initial countdown',()=>{
+ const h=mount({live:true,startsAt:new Date(21000).toISOString()});try{
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,false);
+  const boundary=[...h.timers.values()].find(timer=>timer.ms===1001);
+  assert.ok(boundary);
+  h.setServerClock(20980);boundary.fn();
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,false);
+  const interval=[...h.timers.values()].find(timer=>timer.ms===120);
+  assert.ok(interval,'keep sampling when the estimate has not yet reached the boundary');
+  h.setServerClock(21100);interval.fn();
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,true);
  }finally{h.close();}
  assert.equal(h.timers.size,0);
 });

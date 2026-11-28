@@ -1,7 +1,8 @@
+import { TeamScoreCards } from './TeamScoreCards';
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { format, translate } from '../lib/i18n';
-import { alpha, colors, teamColor, teamName } from '../lib/theme';
+import { colors, teamColor, teamName } from '../lib/theme';
 import type { Ctx, Piece, Side } from '../lib/types';
 import { Btn, Muted, Text, Title } from './ui';
 
@@ -11,22 +12,17 @@ export function RoundOutcome({ ctx, winner, title, reason, nextLabel, onContinue
 }) {
   const won = winner !== null && winner === ctx.me.team_side;
   return <View style={[styles.body, compact && {paddingVertical:8,gap:10}]}>
-    {winner && <View style={{borderRadius:14,padding:12,backgroundColor:teamColor(winner)}}><Text style={{color:colors.bg,fontWeight:'700',fontSize:16,textAlign:'center'}}>{format('{0} kazandı',teamName(winner))}</Text></View>}
+    {winner && <View style={{borderRadius:14,padding:12,backgroundColor:teamColor(winner)}}><Text style={{color:colors.bg,fontWeight:'700',fontSize:16,textAlign:'center'}}>{format('Kazanan: {0}',won?translate('Senin takımın'):translate('Rakip takım'))}</Text></View>}
     {!compact && <Text style={styles.emoji}>{won ? '🎉' : winner ? '👏' : '🤝'}</Text>}
     <Title size={compact ? 23 : 32} style={{ textAlign: 'center' }}>
       {title ?? (won ? translate("Takımınız kazandı!") : winner ? translate("Rakip takım kazandı") : translate("Berabere!"))}
     </Title>
     <Muted style={{ textAlign: 'center' }}>{reason}</Muted>
-    {winner && <Text style={[styles.reward, { color: teamColor(winner) }]}>
+    {winner && compact && <Text style={[styles.reward, { color: teamColor(winner) }]}>
       {reward ? format("{0} · {1}", teamName(winner), reward) : teamName(winner)}
     </Text>}
-    {!compact && <View style={styles.scores}>
-      {(['A', 'B'] as const).map(side => <View key={side} style={[styles.teamScore,{flex:1,borderWidth:side===winner?2:1,borderColor:teamColor(side),backgroundColor:alpha(teamColor(side),side===winner?0.16:0.04),borderRadius:14,padding:12}]}>
-        <Text style={{ color: teamColor(side), fontSize: 13 }}>{teamName(side)}</Text>
-        <Text display style={[styles.score,{color:teamColor(side)}]}>{ctx.data.teams.find(team => team.side === side)?.score ?? 0}</Text>
-        {side===ctx.me.team_side && <Text style={{fontSize:11,color:teamColor(side)}}>{translate('Senin takımın')}</Text>}
-      </View>)}
-    </View>}
+    {!compact && <TeamScoreCards mySide={ctx.me.team_side} winner={winner} roundReward={reward}
+      scores={{A:ctx.data.teams.find(team=>team.side==='A')?.score??0,B:ctx.data.teams.find(team=>team.side==='B')?.score??0}}/>}
     {prize && winner && <Text style={styles.prize}>{prize.emoji} {translate(prize.name_tr)}</Text>}
     {children}
     {!hideNext && <View style={styles.next}>
@@ -41,9 +37,6 @@ const styles = StyleSheet.create({
   body: { gap: 16, paddingVertical: 22 },
   emoji: { fontSize: 50, textAlign: 'center' },
   reward: { fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  scores: { flexDirection: 'row', gap: 10, paddingVertical: 10 },
-  teamScore: { alignItems: 'center', gap: 5 },
-  score: { color: colors.text, fontSize: 28, fontWeight: '800' },
   next: { gap: 10, marginTop: 12 },
   prize: { color: colors.text, fontSize: 20, textAlign: 'center' },
 });
