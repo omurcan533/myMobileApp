@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,6 +17,8 @@ concurrency:
 
 jobs:
   deploy:
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -46,10 +49,38 @@ jobs:
         run: npm run build:web
 
       - name: Upload artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: ./dist
+
+      - name: Wait for artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { setTimeout } from 'node:timers/promises';
+          const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GH_TOKEN, PAGES_ARTIFACT_ID, PAGES_ARTIFACT_NAME } = process.env;
+          const url = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100`;
+          let ready = false;
+          for (let attempt = 0; attempt < 15; attempt++) {
+            const response = await fetch(url, {
+              headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
+              signal: AbortSignal.timeout(5000),
+            });
+            if (!response.ok) throw new Error(`Artifact metadata request failed (${response.status})`);
+            const { artifacts } = await response.json();
+            ready = artifacts.some(artifact => String(artifact.id) === PAGES_ARTIFACT_ID && artifact.name === PAGES_ARTIFACT_NAME && !artifact.expired);
+            if (ready) break;
+            await setTimeout(2000);
+          }
+          if (!ready) throw new Error('Uploaded Pages artifact is not visible yet');
+          NODE
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
