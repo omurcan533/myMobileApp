@@ -36,9 +36,9 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
   const mates = data.players.filter((p) => p.team_side === me.team_side);
   const architect = mates.find((p) => p.is_architect);
   const myTeam = data.teams.find((t) => t.side === me.team_side);
-  // Reserve space for the tray and tools inside the measured stage.
-  const size = Math.max(72, Math.min(width - 40, 420, (workspaceHeight||280)-142));
   const isArchitect = me.is_architect || (mates.length === 1 && architect?.id === me.id);
+  // Keep the always-visible tool grid and piece tray inside the measured stage.
+  const size = Math.max(72, Math.min(width - 40, 420, (workspaceHeight||280)-(isArchitect?202:142)));
 
   const tColor = teamColor(me.team_side);
   const secs = Math.ceil(Math.max(0, left));

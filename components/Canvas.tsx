@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { Hint } from './Hint';
-import { Btn, Sheet, Title, IconName, Muted, Text, useToast } from './ui';
+import { Btn, Sheet, IconName, Muted, Text, useToast } from './ui';
 import { supabase } from '../lib/supabase';
 import { alpha, colors, teamColor } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
@@ -435,7 +435,7 @@ export function CanvasStudio({ ctx, size, compact=false, onDraggingChange }: { c
   };
 
   return (
-    <View style={{ gap: 10, alignItems: 'center' }}>
+    <View style={[{ gap: 10, alignItems: 'center' },compact&&s.compactStudio]}>
       <Board
         side={side} size={size} items={items} editable={editable}
         selected={selected} onSelect={setSelected} onChange={onChange} onCommit={onCommit} onDraggingChange={onDraggingChange}
@@ -446,29 +446,17 @@ export function CanvasStudio({ ctx, size, compact=false, onDraggingChange }: { c
       {editable ? (
         <>
           {!compact&&<Hint id="canvas_gestures" text={translate("Sürükle • iki parmakla büyüt/döndür • düğmeler hassas ayar için.")} />}
-          {compact?<><Btn title={translate('Parça araçları')} size="sm" tone="ghost" disabled={!selected} onPress={()=>setToolsOpen(true)}/>
-            <Sheet visible={toolsOpen} onClose={()=>setToolsOpen(false)}><Title size={22}>{translate('Parça araçları')}</Title>          <View style={[s.toolbar, {width:compact?undefined:size,flexWrap:'wrap',rowGap:10}]}>
-            <Tool icon="refresh" flip onPress={() => apply((t) => ({ rotation: t.rotation - 15 }))} disabled={!selected} />
-            <Tool icon="refresh" onPress={() => apply((t) => ({ rotation: t.rotation + 15 }))} disabled={!selected} />
-            <Tool icon="remove" onPress={() => apply((t) => ({ scale: clamp(t.scale * 0.85, 0.2, 6) }))} disabled={!selected} />
-            <Tool icon="add" onPress={() => apply((t) => ({ scale: clamp(t.scale * 1.18, 0.2, 6) }))} disabled={!selected} />
-            <Tool icon="swap-horizontal" onPress={() => apply((t) => ({ flip_x: !t.flip_x }))} disabled={!selected} />
-            <Tool icon="arrow-up" onPress={() => apply(() => ({ z_index: Math.max(0, ...zs) + 1 }))} disabled={!selected} />
-            <Tool icon="arrow-down" onPress={() => apply(() => ({ z_index: Math.min(0, ...zs) - 1 }))} disabled={!selected} />
-            <Tool icon="trash" onPress={remove} disabled={!selected} danger />
+          <View style={[s.toolbar,{width:compact?'100%':size},compact&&s.compactToolbar]}>
+            <Tool icon="refresh" label={translate('Sola döndür')} caption={translate('Sola')} compact={compact} flip onPress={() => apply((t) => ({ rotation: t.rotation - 15 }))} disabled={!selected} />
+            <Tool icon="refresh" label={translate('Sağa döndür')} caption={translate('Sağa')} compact={compact} onPress={() => apply((t) => ({ rotation: t.rotation + 15 }))} disabled={!selected} />
+            <Tool icon="remove" label={translate('Küçült')} compact={compact} onPress={() => apply((t) => ({ scale: clamp(t.scale * 0.85, 0.2, 6) }))} disabled={!selected} />
+            <Tool icon="add" label={translate('Büyüt')} compact={compact} onPress={() => apply((t) => ({ scale: clamp(t.scale * 1.18, 0.2, 6) }))} disabled={!selected} />
+            <Tool icon="swap-horizontal" label={translate('Ters çevir')} compact={compact} onPress={() => apply((t) => ({ flip_x: !t.flip_x }))} disabled={!selected} />
+            <Tool icon="arrow-up" label={translate('Öne al')} compact={compact} onPress={() => apply(() => ({ z_index: Math.max(0, ...zs) + 1 }))} disabled={!selected} />
+            <Tool icon="arrow-down" label={translate('Arkaya al')} compact={compact} onPress={() => apply(() => ({ z_index: Math.min(0, ...zs) - 1 }))} disabled={!selected} />
+            <Tool icon="trash" label={translate('Sil')} compact={compact} onPress={remove} disabled={!selected} danger />
           </View>
-<Btn title={translate('Atölyeye dön')} tone="ghost" onPress={()=>setToolsOpen(false)}/></Sheet></>:          <View style={[s.toolbar, {width:compact?undefined:size,flexWrap:'wrap',rowGap:10}]}>
-            <Tool icon="refresh" flip onPress={() => apply((t) => ({ rotation: t.rotation - 15 }))} disabled={!selected} />
-            <Tool icon="refresh" onPress={() => apply((t) => ({ rotation: t.rotation + 15 }))} disabled={!selected} />
-            <Tool icon="remove" onPress={() => apply((t) => ({ scale: clamp(t.scale * 0.85, 0.2, 6) }))} disabled={!selected} />
-            <Tool icon="add" onPress={() => apply((t) => ({ scale: clamp(t.scale * 1.18, 0.2, 6) }))} disabled={!selected} />
-            <Tool icon="swap-horizontal" onPress={() => apply((t) => ({ flip_x: !t.flip_x }))} disabled={!selected} />
-            <Tool icon="arrow-up" onPress={() => apply(() => ({ z_index: Math.max(0, ...zs) + 1 }))} disabled={!selected} />
-            <Tool icon="arrow-down" onPress={() => apply(() => ({ z_index: Math.min(0, ...zs) - 1 }))} disabled={!selected} />
-            <Tool icon="trash" onPress={remove} disabled={!selected} danger />
-          </View>
-}
-          <View style={{ width: size }}>
+          <View style={{ width: compact?'100%':size }}>
             {unplaced.length === 0 ? (
               <View style={s.allPlaced}>
                 <Ionicons name="checkmark-circle" size={18} color={colors.mint} />
@@ -594,17 +582,20 @@ export function CanvasStudio({ ctx, size, compact=false, onDraggingChange }: { c
   );
 }
 
-function Tool({ icon, onPress, disabled, danger, flip }: { icon: IconName; onPress: () => void; disabled?: boolean; danger?: boolean; flip?: boolean }) {
+function Tool({ icon, label, caption=label, compact, onPress, disabled, danger, flip }: { icon: IconName; label:string; caption?:string; compact?:boolean; onPress: () => void; disabled?: boolean; danger?: boolean; flip?: boolean }) {
   return (
     <Pressable
       onPress={onPress} disabled={disabled}
+      accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [
         s.tool,
+        compact&&s.compactTool,
         danger && { backgroundColor: alpha(colors.red, 0.18), borderColor: alpha(colors.red, 0.5) },
         { opacity: disabled ? 0.3 : 1, transform: [{ scale: pressed ? 0.9 : 1 }] },
       ]}
     >
       <Ionicons name={icon} size={20} color={danger ? colors.red : colors.textSoft} style={flip ? { transform: [{ scaleX: -1 }] } : undefined} />
+      {compact&&<Text numberOfLines={1} style={[s.toolLabel,danger&&{color:colors.red}]}>{caption}</Text>}
     </Pressable>
   );
 }
@@ -625,7 +616,11 @@ const s = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   empty: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 8 },
   emptyText: { color: colors.muted, fontWeight: '600', fontSize: 14 },
-  toolbar: { flexDirection: 'row', gap: 7, justifyContent: 'space-between', marginVertical: 4 },
+  compactStudio:{width:'100%',maxWidth:520},
+  toolbar: { flexDirection: 'row', flexWrap:'wrap', gap: 7, justifyContent: 'space-between', marginVertical: 4 },
+  compactToolbar:{gap:6,marginVertical:0},
+  compactTool:{flexBasis:'22%',height:52,gap:3,paddingHorizontal:2},
+  toolLabel:{fontSize:11,lineHeight:14,color:colors.textSoft,fontWeight:'500'},
   tool: {
     flexGrow: 1,
     minWidth:44,
