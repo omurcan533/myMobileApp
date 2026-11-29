@@ -316,3 +316,29 @@ test('Pong timing rejects another match, invalid timestamps and reversed deadlin
  assert.equal(read(null),null);assert.equal(read(readyPacket()).matchId,'game');
  assert.equal(pongConnection.pongHealthUrl('ws://localhost:8080/pong?old=1#test'),'http://localhost:8080/health');
 });
+
+test('goal notices stay outside the court and clear before the next serve, including late goal packets',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});
+ const notice=tree=>nodes(tree,'Text').find(n=>n.props.testID==='pong-goal-notice');
+ try{
+  h.render();await flush();const socket=h.sockets[0];socket.open();
+  const packet=extra=>({...readyPacket(),startsAt:new Date(1000).toISOString(),...extra});
+  socket.message(packet({state:frame(20000,{vx:0,vy:0})}));h.render();h.render();
+  socket.message(packet({state:frame(20001,{scoreA:1,vx:0,vy:0,serveAt:21500})}));
+  nodes(h.render(),'PongArena')[0].props.onPresentedScore(1,0);h.render();
+  let tree=h.render();assert.ok(notice(tree));
+  assert.ok(JSON.stringify(notice(tree)).includes('GOAL · TEAM A'));
+  const court=nodes(tree,'View').find(n=>n.props.testID==='pong-court');
+  assert.equal(notice(court),undefined,'goal text never occupies the ball’s court');
+  assert.ok([...h.timers.values()].some(t=>!t.repeat&&t.ms===1000),'normal notice ends before the 1500ms serve');
+  h.fire(1000);assert.equal(notice(h.render()),undefined);
+
+  socket.message(packet({state:frame(20002,{scoreA:1,scoreB:1,vx:0,vy:0,serveAt:20300})}));
+  nodes(h.render(),'PongArena')[0].props.onPresentedScore(1,1);h.render();tree=h.render();
+  assert.ok(notice(tree));
+  assert.ok([...h.timers.values()].some(t=>!t.repeat&&t.ms===200),'late packet caps the notice at serve time minus 100ms');
+  socket.message(packet({state:frame(20301,{scoreA:1,scoreB:1,vx:0.46,vy:0.23,serveAt:null}),serverTime:20301}));
+  assert.equal(notice(h.render()),undefined,'a resumed ball hides a notice even if its timer callback is delayed');
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});

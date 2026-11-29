@@ -1,6 +1,7 @@
 export type PongFrameState = {
   x: number; y: number; vx: number; vy: number; ay: number; by: number;
   scoreA: number; scoreB: number; tick?: string;
+  serveAt?: number | null;
   holdAUp?: boolean; holdADown?: boolean; holdBUp?: boolean; holdBDown?: boolean;
   holdAUpAt?: string; holdADownAt?: string; holdBUpAt?: string; holdBDownAt?: string;
 };

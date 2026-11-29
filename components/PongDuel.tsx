@@ -40,7 +40,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  const rotated=mg.pong_orientation==='rotated';
  const orientation=rotated?'rotated':'classic';
  const availableWidth=Math.min(520,Math.max(120,area.active?area.width-24:screenWidth-94));
- const height=area.active?Math.max(80,Math.min(rotated?420:320,Math.round(availableWidth*(rotated?1.2:0.78)),area.height-(controls.layout==='column'?310:245))):Math.max(145,Math.min(320,Math.round(availableWidth*0.78),Math.round(screenHeight*0.34)));
+ const height=area.active?Math.max(80,Math.min(rotated?420:320,Math.round(availableWidth*(rotated?1.2:0.78)),area.height-(controls.layout==='column'?326:261))):Math.max(145,Math.min(320,Math.round(availableWidth*0.78),Math.round(screenHeight*0.34)));
  const width=rotated?Math.min(availableWidth,height*0.85):availableWidth;
  const compactControls=screenHeight<780;
  const dedicated=Boolean(pongServerUrl && live && (mg.starts_at||startRequested));
@@ -110,6 +110,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  const clockReady=!dedicated||socketClockReady;
  const countdown=live&&goAt&&!waitingForServer&&startedAt!==goAt?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
  const active=live&&clockReady&&!waitingForServer&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
+ const visibleGoal=goal&&state?.vx===0&&state.vy===0?goal:null;
  const myIds=players.filter(p=>p.user_id===me.user_id).map(p=>p.id);
  if(!myIds.includes(me.id))myIds.push(me.id);
  const mySlot=state?(['a1','a2','b1','b2'] as const).find(k=>myIds.includes(state[k])):undefined;
@@ -147,9 +148,12 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  },[scoreA,scoreB,mg.id]);
  useEffect(()=>{
   if(!goal)return;
-  const timeout=setTimeout(()=>setGoal(null),2100);
+  // Leave a safety gap before the server's next serve, including late arrivals.
+  const remaining=typeof state?.serveAt==='number'?state.serveAt-(dedicated?pongNow():serverNow())-100:1000;
+  const duration=state?.vx!==0||state?.vy!==0?0:Math.max(0,Math.min(1000,remaining));
+  const timeout=setTimeout(()=>setGoal(null),duration);
   return ()=>clearTimeout(timeout);
- },[goal]);
+ },[goal,state?.serveAt,state?.vx,state?.vy,dedicated,pongNow]);
  useEffect(()=>{
   const channel=supabase.channel('pong-'+mg.id);
   channel.on('broadcast',{event:'cheer'},({payload})=>setReaction(String(payload?.emoji??'👏')));
@@ -491,7 +495,13 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
      const color=side==='A'?colors.teamA:colors.teamB;
      const isMine=live&&mySide===side;
      return <React.Fragment key={side}>
-      {side==='B'&&<Title size={32}>{scoreA??0} : {scoreB??0}</Title>}
+      {side==='B'&&<View style={styles.scoreCenter}>
+       <Title size={32}>{scoreA??0} : {scoreB??0}</Title>
+       <Text testID={visibleGoal?'pong-goal-notice':undefined} accessibilityLiveRegion={visibleGoal?'polite':'none'} numberOfLines={1}
+        style={[styles.scoreStatus,visibleGoal&&{color:visibleGoal.side==='A'?colors.teamA:colors.teamB}]}>
+        {visibleGoal?`⚽ ${loc('GOL · TAKIM','GOAL · TEAM')} ${visibleGoal.side}`:loc('SKOR','SCORE')}
+       </Text>
+      </View>}
       <View
        accessibilityLabel={isMine?(rotated?(side==='A'?loc('Senin çubuğun üstte','Your paddle is at the top'):loc('Senin çubuğun altta','Your paddle is at the bottom')):side==='A'?loc('Senin çubuğun solda','Your paddle is on the left'):loc('Senin çubuğun sağda','Your paddle is on the right')):undefined}
        style={[
@@ -516,10 +526,9 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
    </View>}
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
    {goAt>0 && state ? (
-    <View style={styles.arenaContainer}>
+    <View testID="pong-court" style={styles.arenaContainer}>
      <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} waitingForStart={live&&!serverFinished&&(waitingForServer||countdown>0)} mySide={mySide} allowedDirections={directions} held={held}/>
      {countdown>0&&clockReady&&(!dedicated||socketReady)&&<View testID="pong-start-countdown" pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
-     {goal&&<View pointerEvents="none" style={styles.goalOverlay}><Title size={19}>⚽ {loc('GOOOL! TAKIM','GOAL! TEAM')} {goal.side} 🎉</Title></View>}
     </View>
    ) : !state ? <Muted>{loc('Maç hazırlanıyor…','Preparing match…')}</Muted> : null}
    {!area.active&&<View style={styles.teams}>
@@ -573,6 +582,8 @@ const styles=StyleSheet.create({
  matchTime:{color:colors.cyan,fontSize:15,fontWeight:'900'},
  compactPaddleControl:{minHeight:76},
  score:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+ scoreCenter:{alignItems:'center',minWidth:100},
+ scoreStatus:{height:16,lineHeight:16,fontSize:11,fontWeight:'700',color:colors.muted},
  scoreSide:{minWidth:76,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:8,paddingVertical:5,borderRadius:10,borderWidth:1,borderColor:'transparent'},
  rightScoreSide:{flexDirection:'row-reverse'},
  scorePaddle:{width:5,height:20,borderRadius:3},
@@ -591,7 +602,6 @@ const styles=StyleSheet.create({
  arenaContainer:{position:'relative',alignItems:'center',justifyContent:'center'},
  countdownOverlay:{position:'absolute',top:16,alignSelf:'center',alignItems:'center',gap:4,paddingHorizontal:22,paddingVertical:10,borderRadius:14,backgroundColor:'rgba(7,23,44,0.92)',zIndex:3},
  countdownNumber:{fontSize:54,fontWeight:'900',color:colors.cyan},
- goalOverlay:{position:'absolute',top:12,alignSelf:'center',alignItems:'center',paddingHorizontal:16,paddingVertical:9,borderRadius:12,backgroundColor:'rgba(65,48,15,0.94)',zIndex:4},
  results:{alignItems:'center',gap:8,padding:16,borderRadius:14,backgroundColor:alpha(colors.gold,0.12)},
  starText:{color:colors.gold,fontSize:14,fontWeight:'800',textAlign:'center'},
  reactions:{flexDirection:'row',justifyContent:'space-around',gap:5},
