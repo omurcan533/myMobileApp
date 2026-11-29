@@ -29,6 +29,7 @@ import { latestMinigame, secondsLeft } from '../lib/selectors';
 import { alpha, colors, gradients, teamColor, teamName } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
 import { haptic } from '../lib/haptics';
+import type {PongTiming} from '../lib/pongConnection';
 import type { Ctx, MinigameEntry, Player, Side } from '../lib/types';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -50,6 +51,8 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const [showDetails,setShowDetails]=useState(false);
   const [friendQuizOpen,setFriendQuizOpen]=useState(false);
   const [pongHolding, setPongHolding] = useState(false);
+  const [pongTiming,setPongTiming]=useState<PongTiming|null>(null);
+  const [pongStartRequested,setPongStartRequested]=useState(false);
   const [lineDrawing, setLineDrawing] = useState(false);
   const pongWebStyle = Platform.OS === 'web' && originalMg?.kind === 'pong'
     ? ({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as any)
@@ -87,15 +90,17 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const entries = data.entries.filter((e) => e.minigame_id === mg.id);
   const mine = entries.find((e) => e.player_id === me.id);
   const live = mg.status === 'live';
-  const isPreparing = live && !mg.starts_at;
+  const isPreparing = live && !mg.starts_at && !pongStartRequested;
   const mathCount=mathSelection?.id===mg.id?mathSelection.count:(mg.math_state?.count??1);
   const mathIndex=mg.math_state?.index??1;
   const goAt = mg.starts_at ? Date.parse(mg.starts_at) : 0;
   const go = !isPreparing && (mg.starts_at ? now >= goAt : false);
   const total = data.players.length;
-  const left = data.room.paused && data.room.paused_at && data.room.phase_ends_at
-    ? Math.max(0, (Date.parse(data.room.phase_ends_at) - Date.parse(data.room.paused_at)) / 1000)
-    : secondsLeft(data.room.phase_ends_at, now);
+  const pongDeadline=mg.kind==='pong'&&pongTiming?.matchId===mg.id?pongTiming.endsAt:null;
+  const phaseEndsAt=pongDeadline??data.room.phase_ends_at;
+  const left = data.room.paused && data.room.paused_at && phaseEndsAt
+    ? Math.max(0, (Date.parse(phaseEndsAt) - Date.parse(data.room.paused_at)) / 1000)
+    : secondsLeft(phaseEndsAt, now);
   const continueAt = mg.resolved_at ? Date.parse(mg.resolved_at) + 6000 : 0;
   const continueReady = !live && !!mg.resolved_at && now >= continueAt;
   const continueWait = Math.max(0, Math.ceil((continueAt - now) / 1000));
@@ -161,7 +166,10 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
         if(!mathCount)throw new Error(translate("Önce 1, 3 veya 5 soru seç."));
         await api.configureMathQuestions(mg.id,mathCount);
       }
-      if(mg.kind==='pong'&&process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim())await api.requestPongStart(data.room.id);
+      if(mg.kind==='pong'&&process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim()){
+        await api.requestPongStart(data.room.id);
+        setPongStartRequested(true);
+      }
       else await api.confirmBriefing(data.room.id);
     } catch (error) {
       show((error as Error).message, 'error');
@@ -260,7 +268,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   </Screen>;
   return (
     <Screen key={mg.id+String(isPreparing)} active={live&&!isPreparing}>
-      {live&&!isPreparing&&<PlayHeader ctx={ctx} left={left} timerPending={mg.kind==='pong'&&mg.pong_bootstrap_pending} label={mode.label} instructions={briefingInstructions} onPause={togglePause} busy={busy}/>}
+      {live&&!isPreparing&&<PlayHeader ctx={ctx} left={left} timerPending={mg.kind==='pong'&&!pongDeadline&&(mg.pong_bootstrap_pending||pongStartRequested)} label={mode.label} instructions={briefingInstructions} onPause={togglePause} busy={busy}/>}
       <PlayArea active={live&&!isPreparing} viewportRef={viewportRef} onLayout={measure}>
       <ScrollView key={mg.id+':'+String(isPreparing)+':'+String(mg.kind === 'math_guess' && !live)} ref={scrollRef} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} scrollEnabled={!pongHolding && !(mg.kind === 'line_connect' && lineDrawing)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[{ flex: 1,minHeight:0 }, pongWebStyle]} contentContainerStyle={[s.scroll,live&&!isPreparing&&{gap:8,paddingTop:0,paddingBottom:4},pongWebStyle]} showsVerticalScrollIndicator={false}>
         {!live && <View ref={mg.kind==='pong'?undefined:anchorRef} collapsable={false} onLayout={measure}>
@@ -292,7 +300,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
           </View>
         ) : mg.kind === 'pong' ? (
           <View>
-            <PongDuel ctx={ctx} mg={mg} live={live} onControlHoldChange={setPongHolding} />
+            <PongDuel ctx={ctx} mg={mg} live={live} startRequested={pongStartRequested} onControlHoldChange={setPongHolding} onTimingChange={setPongTiming} />
           </View>
         ) : mg.kind === 'survivor_memory' ? (
           <SurvivorMemoryGame key={mg.id} id={mg.id} startsAt={mg.starts_at} live={live} paused={data.room.paused} isCaptain={me.is_captain} side={me.team_side} state={mg.survivor_state as any} onError={message=>show(message,'error')} />

@@ -1,4 +1,5 @@
 import {pongDirections} from '../lib/pongPresentation.ts';
+import * as pongConnection from '../lib/pongConnection.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -14,12 +15,14 @@ function nodes(tree,type){
 }
 
 // Execute the real component with deterministic hook, network and timer adapters.
-function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
- const slots=[],pending=new Map(),listeners=new Map(),timers=new Map(),calls=[],sockets=[];
+function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint,getSession,emitClose=true}={}){
+ const slots=[],pending=new Map(),listeners=new Map(),timers=new Map(),calls=[],sockets=[],timings=[],fetches=[];
+ let sessionCalls=0;
  const WebSocket=class {
   constructor(url){this.url=url;this.readyState=1;this.sent=[];sockets.push(this);}
   send(payload){this.sent.push(JSON.parse(payload));}
-  close(){this.readyState=3;this.onclose?.();}
+  open(){this.readyState=1;this.onopen?.();}
+  close(){this.readyState=3;if(emitClose)this.onclose?.();}
   message(message){this.onmessage?.({data:JSON.stringify(message)});}
  };
  let index=0,dirty=false,nextTimer=1,subscriptions=0,removed=0,serverClock=20000,monotonicClock=20000;
@@ -33,13 +36,14 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   useEffect(fn,deps){const i=index++;if(!slots[i]||!equal(slots[i].deps,deps))pending.set(i,{fn,deps});},
  };react.default=react;
  const channel={on(_kind,{event},fn){listeners.set(event,fn);return this;},subscribe(){subscriptions++;return this;},send:async()=>{}};
- const supabase={auth:{getSession:async()=>({data:{session:{access_token:'test-token'}}})},channel:()=>channel,removeChannel:async()=>{removed++;},
+ const supabase={auth:{getSession:()=>{sessionCalls++;return getSession?getSession():Promise.resolve({data:{session:{access_token:'test-token'}}});}},channel:()=>channel,removeChannel:async()=>{removed++;},
   rpc:async(name,args)=>{calls.push([name,args]);return {data:frame(1000,{modeA:'solo',modeVotes:{a:'solo'}}),error:null};},
   from:()=>({select:()=>({eq:()=>({single:()=>new Promise(()=>{})})})}),
  };
  const modules={
   '../hooks/usePongControls':{usePongControls:()=>({controls:{layout:'row',swapped:false},loaded:true,error:false,change(){}})},
   '../lib/pongPresentation':{pongDirections},
+  '../lib/pongConnection':pongConnection,
   '../lib/api':{api:{setPongOrientation:async(...args)=>calls.push(['orientation',...args])}},
   react,'react-native':{Platform:{OS:'web'},Pressable:'Pressable',View:'View',StyleSheet:{create:x=>x},useWindowDimensions:()=>({width:390,height:844})},
   '../lib/i18n':{useLanguage(){},getLanguage:()=> 'en'},'../lib/supabase':{supabase},'./PongArena':{PongArena:'PongArena'},
@@ -47,13 +51,16 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint}={}){
   '../lib/theme':{alpha:()=>'',colors:{cyan:'#fff',gold:'#fff',mint:'#fff'}},'./PlayLayout':{usePlaySize:()=>({active:false})},
   '../lib/pongDiagnostics':{createPongDiagnostics:()=>()=>{}},
  };
- const addTimer=(fn,ms)=>{const id=nextTimer++;timers.set(id,{fn,ms});return id;};
+ const addTimer=(fn,ms,repeat=false)=>{const id=nextTimer++;timers.set(id,{fn,ms,repeat});return id;};
  const exports={};
  const source=ts.transpileModule(readFileSync(new URL('../components/PongDuel.tsx',import.meta.url),'utf8')+'\nexport { PongMatch };',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
- vm.runInNewContext(source,{exports,process:{env:{EXPO_PUBLIC_PONG_SERVER_URL:endpoint}},WebSocket,require:name=>{assert.ok(name in modules,name);return modules[name];},setInterval:addTimer,clearInterval:id=>timers.delete(id),setTimeout:addTimer,clearTimeout:id=>timers.delete(id),performance:{now:()=>monotonicClock},console});
+ vm.runInNewContext(source,{exports,process:{env:{EXPO_PUBLIC_PONG_SERVER_URL:endpoint}},WebSocket,AbortController,
+  fetch:async(url,options)=>{fetches.push({url,options});return {ok:true};},require:name=>{assert.ok(name in modules,name);return modules[name];},setInterval:(fn,ms)=>addTimer(fn,ms,true),clearInterval:id=>timers.delete(id),setTimeout:addTimer,clearTimeout:id=>timers.delete(id),performance:{now:()=>monotonicClock},console});
  const me={id:'a',user_id:'ua',nickname:'A',team_side:'A',is_host:false};
- const props={live,mg:{id:'game',starts_at:startsAt,pong_state:frame(1000)},ctx:{me,data:{room:{paused:false,phase_ends_at:new Date(300000).toISOString()},players:[me,{id:'b',user_id:'ub',nickname:'B',team_side:'A'},{id:'c',nickname:'C',team_side:'B'}]}}};
- return {props,calls,timers,sockets,
+ const props={live,onTimingChange:timing=>timings.push(timing),mg:{id:'game',starts_at:startsAt,pong_state:frame(1000)},ctx:{me,data:{room:{paused:false,phase_ends_at:new Date(300000).toISOString()},players:[me,{id:'b',user_id:'ub',nickname:'B',team_side:'A'},{id:'c',nickname:'C',team_side:'B'}]}}};
+ return {props,calls,timers,sockets,timings,fetches,
+  get sessionCalls(){return sessionCalls;},
+  fire(ms){for(const [id,timer]of [...timers])if(timer.ms===ms){if(!timer.repeat)timers.delete(id);timer.fn();}},
   setServerClock(value){serverClock=value;},
   setMonotonicClock(value){monotonicClock=value;},
   get subscriptions(){return subscriptions;},get removed(){return removed;},
@@ -113,7 +120,7 @@ test('dedicated Pong sends controls over the socket and ignores legacy broadcast
  const h=mount({live:true,endpoint:'wss://game.example/pong'});try{
   h.render();await flush();
   const socket=h.sockets[0];
-  socket.onopen();
+  socket.open();
   assert.equal(socket.sent[0].type,'join');
   assert.equal(socket.sent[0].token,'test-token');
   socket.message({type:'frame',state:frame(2000,{scoreA:1}),paused:false});
@@ -155,7 +162,7 @@ test('a clock correction cannot strand Pong at the end of the initial countdown'
 test('Pong shows connection waiting without a fake countdown or playable controls, then starts after readiness',async()=>{
  const h=mount({live:true,endpoint:'wss://game.example/pong'});try{
   h.props.mg.pong_bootstrap_pending=true;
-  h.render();await flush();const socket=h.sockets[0];socket.onopen();
+  h.render();await flush();const socket=h.sockets[0];socket.open();
   socket.message({type:'frame',state:frame(20000),paused:false});
   socket.message({type:'pong',id:20000,serverTime:20000});
   let tree=h.render();
@@ -177,7 +184,7 @@ test('Pong countdown and court use the same socket clock even when the general c
  const h=mount({live:true,endpoint:'wss://game.example/pong',startsAt:new Date(23000).toISOString()});
  const countdown=tree=>nodes(tree,'View').find(n=>n.props.testID==='pong-start-countdown');
  try{
-  h.render();await flush();const socket=h.sockets[0];socket.onopen();
+  h.render();await flush();const socket=h.sockets[0];socket.open();
   socket.message({type:'frame',state:frame(20000),paused:false});
   assert.equal(nodes(h.render(),'PongArena')[0].props.playing,false,'wait for an actual socket clock sample');
   socket.message({type:'pong',id:19900,serverTime:20750});
@@ -200,4 +207,112 @@ test('Pong countdown and court use the same socket clock even when the general c
   assert.equal(nodes(tree,'PongArena')[0].props.playing,true);
  }finally{h.close();}
  assert.equal(h.timers.size,0);
+});
+
+const readyPacket=(extra={})=>({type:'frame',matchId:'game',state:frame(20000),paused:false,
+ serverTime:20000,startsAt:new Date(23000).toISOString(),endsAt:new Date(323000).toISOString(),...extra});
+
+test('first socket frame supplies the countdown and deadline even if the room snapshot never refreshes',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong',startsAt:null});
+ try{
+  h.props.startRequested=true;h.props.ctx.data.room.phase_ends_at=null;
+  h.render();await flush();assert.equal(h.sockets.length,1,'host connects as soon as its start request succeeds');
+  const socket=h.sockets[0];socket.open();socket.message(readyPacket());
+  let tree=h.render();
+  assert.ok(!JSON.stringify(tree).includes('The match clock has not started yet'));
+  assert.equal(h.timings.length,1);assert.equal(h.timings[0].endsAt,new Date(323000).toISOString());
+  assert.ok(JSON.stringify(tree).includes('Get ready! Match starting'));
+  h.setMonotonicClock(23001);h.fire(120);tree=h.render();
+  assert.equal(nodes(tree,'PongArena')[0].props.playing,true,'a lost ping cannot strand the game');
+  assert.ok(!nodes(tree,'View').some(n=>n.props.testID==='pong-start-countdown'));
+  assert.equal(h.props.mg.starts_at,null,'no fake room snapshot was needed');
+  const extended=new Date(333000).toISOString();
+  socket.message({...readyPacket(),type:'timing',endsAt:extended,serverTime:23001});h.render();
+  assert.equal(h.timings.at(-1).endsAt,extended,'resume timing reaches the parent clock');
+  socket.message({...readyPacket(),type:'timing',endsAt:extended,serverTime:23001});h.render();
+  assert.equal(h.timings.length,2,'unchanged timing does not rerender the parent each frame');
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('stale bootstrap flags and a delayed ping cannot keep a ready match waiting',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong',startsAt:new Date(24000).toISOString()});
+ try{
+  h.props.mg.pong_bootstrap_pending=true;h.render();await flush();
+  const socket=h.sockets[0];socket.open();socket.message(readyPacket());
+  h.render();h.setMonotonicClock(23001);h.fire(120);
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,true,'use the engine start instead of provisional room timing');
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('a stalled session read times out, retries and ignores its late result',async()=>{
+ let finishFirst,count=0;
+ const valid={data:{session:{access_token:'test-token'}}};
+ const h=mount({live:true,endpoint:'wss://game.example/pong',getSession:()=>++count===1?new Promise(resolve=>finishFirst=resolve):Promise.resolve(valid)});
+ try{
+  h.render();await flush();assert.equal(h.sockets.length,0);
+  h.fire(8000);await flush();h.fire(350);await flush();
+  assert.equal(h.sessionCalls,2);assert.equal(h.sockets.length,1);
+  const socket=h.sockets[0];socket.open();socket.message(readyPacket());h.render();
+  finishFirst(valid);await flush();assert.equal(h.sockets.length,1,'retired authentication cannot open another socket');
+  h.setMonotonicClock(23001);h.fire(120);assert.equal(nodes(h.render(),'PongArena')[0].props.playing,true);
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('a hung WebSocket handshake recovers even when close never emits a callback',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong',emitClose:false});
+ try{
+  h.render();await flush();const old=h.sockets[0];
+  h.fire(12000);h.fire(350);await flush();assert.equal(h.sockets.length,2);
+  old.open();old.message(readyPacket());assert.equal(old.sent.length,0);assert.equal(h.timings.length,0);
+  const socket=h.sockets[1];socket.open();socket.message(readyPacket());h.render();
+  h.setMonotonicClock(23001);h.fire(120);assert.equal(nodes(h.render(),'PongArena')[0].props.playing,true);
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('a slow ping can initialize the legacy protocol clock instead of permanently disabling controls',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});
+ try{
+  h.render();await flush();const socket=h.sockets[0];socket.open();
+  socket.message({type:'frame',state:frame(20000),paused:false});h.render();
+  h.setMonotonicClock(21800);socket.message({type:'pong',id:20000,serverTime:21800});
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,true);
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('long startup offers in-place retry and invalid messages do not disable the frame watchdog',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});
+ try{
+  h.render();await flush();const old=h.sockets[0];h.fire(10000);
+  const retry=nodes(h.render(),'Btn').find(n=>n.props.title==='Reconnect');assert.ok(retry);
+  retry.props.onPress();h.render();await flush();assert.equal(h.sockets.length,2);
+  const socket=h.sockets[1];socket.open();socket.message(readyPacket());h.render();
+  h.setMonotonicClock(26001);socket.message({type:'noise'});h.fire(1000);h.fire(350);await flush();
+  assert.equal(h.sockets.length,3,'discard unrelated traffic when checking a dead connection');
+  old.message(readyPacket());assert.equal(h.timings.length,1,'retired messages never update the game');
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('Pong warms its service during preparation without starting a match or opening an authenticated socket',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong',startsAt:null});
+ try{
+  h.props.setupOnly=true;h.render();await flush();
+  assert.equal(h.fetches.length,1);assert.equal(h.fetches[0].url,'https://game.example/health');
+  assert.equal(h.sessionCalls,0);assert.equal(h.sockets.length,0);assert.equal(h.timings.length,0);
+ }finally{h.close();}
+ assert.equal(h.fetches[0].options.signal.aborted,true);assert.equal(h.timers.size,0);
+});
+
+test('Pong timing rejects another match, invalid timestamps and reversed deadlines',()=>{
+ const read=message=>pongConnection.readPongTiming(message,'game');
+ assert.equal(read({...readyPacket(),matchId:'other'}),null);
+ assert.equal(read({...readyPacket(),startsAt:'invalid'}),null);
+ assert.equal(read({...readyPacket(),endsAt:new Date(22000).toISOString()}),null);
+ assert.equal(read(null),null);assert.equal(read(readyPacket()).matchId,'game');
+ assert.equal(pongConnection.pongHealthUrl('ws://localhost:8080/pong?old=1#test'),'http://localhost:8080/health');
 });

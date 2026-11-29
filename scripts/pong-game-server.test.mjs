@@ -80,7 +80,7 @@ test('two players and a spectator receive authoritative WebSocket frames and onl
     socket.addEventListener('message', event => messages.push(JSON.parse(event.data)));
     await once(socket, 'open');
     socket.send(JSON.stringify({ type: 'join', match: id, token }));
-    return { socket, messages, latest: () => messages.at(-1)?.state };
+    return { socket, messages, latest: () => messages.findLast(message=>message.state)?.state };
   };
   const check = async (predicate, timeout = 2000) => {
     const limit = Date.now() + timeout;
@@ -96,6 +96,9 @@ test('two players and a spectator receive authoritative WebSocket frames and onl
     assert.equal((await once(intruder.socket, 'close'))[0].code, 4003);
     const [alice, bob, watcher] = await Promise.all(['alice', 'bob', 'watcher'].map(connect));
     await check(() => watcher.latest() && alice.latest() && bob.latest());
+    const initial=alice.messages.find(message=>message.type==='frame');
+    assert.equal(initial.matchId,id);assert.ok(Number.isFinite(initial.serverTime));
+    assert.ok(Number.isFinite(Date.parse(initial.startsAt)));assert.equal(Date.parse(initial.endsAt),endsAt);
     const sent = Date.now();
     alice.socket.send(JSON.stringify({ type: 'ping', id: 123 }));
     await check(() => alice.messages.some(message => message.type === 'pong'));
@@ -179,5 +182,26 @@ test('Pong starts after engine readiness with a database clock ten seconds ahead
   assert.equal(endsAt-startsAt,300_000);
   socket.send(JSON.stringify({type:'hold',direction:-1,pressed:true}));
   await check(()=>frames().at(-1).state.ay<0.47);
+ }finally{socket.close();await server.close();}
+});
+
+test('the socket delivers changed pause and resume deadlines without a room refetch or reconnect', {timeout:6000},async()=>{
+ let startsAt=Date.now()+1000,endsAt=startsAt+300_000,paused=false;
+ const server=createGameServer({player:async()=> 'alice',sync:async(_id,_owner,packet)=>({status:'live',state:packet??state(),paused,
+  serverTime:new Date().toISOString(),startsAt:new Date(startsAt).toISOString(),endsAt:new Date(endsAt).toISOString()})});
+ await new Promise(resolve=>server.server.listen(0,'127.0.0.1',resolve));
+ const socket=new WebSocket('ws://127.0.0.1:'+server.server.address().port+'/pong');
+ const messages=[];socket.addEventListener('message',event=>messages.push(JSON.parse(event.data)));
+ const check=async predicate=>{const until=Date.now()+2200;while(!predicate()&&Date.now()<until)await delay(15);assert.ok(predicate());};
+ try{
+  await once(socket,'open');socket.send(JSON.stringify({type:'join',match:id,token:'alice'}));
+  await check(()=>messages.some(m=>m.type==='frame'));
+  const ready=messages.find(m=>m.type==='frame');assert.equal(ready.endsAt,new Date(endsAt).toISOString());
+  paused=true;await check(()=>messages.some(m=>m.type==='timing'&&m.paused));
+  startsAt+=1000;endsAt+=1000;paused=false;
+  await check(()=>messages.some(m=>m.type==='timing'&&!m.paused&&m.endsAt===new Date(endsAt).toISOString()));
+  const timing=messages.findLast(m=>m.type==='timing');
+  assert.equal(timing.matchId,id);assert.equal(timing.startsAt,new Date(startsAt).toISOString());
+  assert.ok(Number.isFinite(timing.serverTime));assert.equal(socket.readyState,WebSocket.OPEN);
  }finally{socket.close();await server.close();}
 });

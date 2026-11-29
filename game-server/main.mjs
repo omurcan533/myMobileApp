@@ -39,7 +39,7 @@ export function createGameServer(gateway) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS,pongStartSyncVersion:2}));
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ok:true,pongServeDelayMs:SERVE_DELAY_MS,pongStartSyncVersion:3}));
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
   let closing = false;
@@ -61,6 +61,8 @@ export function createGameServer(gateway) {
   // Database deadlines and simulation ticks must use the same clock, even when
   // the Node host clock differs. Keep lease/network watchdogs on local wall time.
   const matchNow = (match, wallTime = Date.now()) => wallTime + match.clockOffset;
+  const matchTiming = match => ({matchId:match.id,startsAt:new Date(match.startsAt).toISOString(),
+    endsAt:new Date(match.endsAt).toISOString(),serverTime:matchNow(match)});
   function closeMatch(match, code) {
     matches.delete(match.id);
     for (const client of match.clients) client.close(code);
@@ -152,7 +154,7 @@ export function createGameServer(gateway) {
           match.clients.add(socket);
           match.idleSince = null;
           clearTimeout(authTimeout);
-          send(socket, { type: 'frame', state: match.state, paused: match.paused });
+          send(socket, { type: 'frame', state: match.state, paused: match.paused, ...matchTiming(match) });
           let validating = false;
           accessTimer = setInterval(async () => {
             if (validating) return;
@@ -170,7 +172,7 @@ export function createGameServer(gateway) {
       }
 
       if (message.type === 'ping') {
-        if (typeof message.id === 'number') send(socket, { type: 'pong', id: message.id, serverTime: matchNow(match) });
+        if (typeof message.id === 'number') send(socket, { type: 'pong', id: message.id, ...matchTiming(match) });
         return;
       }
       if (message.type !== 'hold' || typeof message.pressed !== 'boolean') return;
@@ -205,6 +207,7 @@ export function createGameServer(gateway) {
       }
       const startsAt=Date.parse(result.startsAt),endsAt=Date.parse(result.endsAt);
       if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt))throw new Error('invalid_match_times');
+      const timingChanged=startsAt!==match.startsAt||endsAt!==match.endsAt||result.paused!==match.paused;
       if (result.paused !== match.paused) {
         match.state = result.state;
         match.lastStep = matchNow(match);
@@ -214,6 +217,7 @@ export function createGameServer(gateway) {
       match.paused = result.paused;
       match.startsAt = startsAt;
       match.endsAt = endsAt;
+      if(timingChanged)broadcast(match,{type:'timing',paused:match.paused,...matchTiming(match)});
       match.lastSync = now;
     } catch {
       // The lease must remain valid before this instance can send more frames.

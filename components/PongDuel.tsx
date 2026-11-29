@@ -12,6 +12,7 @@ import { alpha, colors } from '../lib/theme';
 import type { Ctx, Minigame } from '../lib/types';
 import {usePlaySize} from './PlayLayout';
 import { createPongDiagnostics } from '../lib/pongDiagnostics';
+import {pongHealthUrl,readPongTiming,type PongTiming} from '../lib/pongConnection';
 
 type State = PongFrameState & {
  a1:string; a2:string; b1:string; b2:string;
@@ -19,7 +20,7 @@ type State = PongFrameState & {
  modeVotes?:Record<string,string>;
  savesA?:number; savesB?:number; goalsByPlayer?:Record<string,number>;
 };
-type Props = {ctx:Ctx;mg:Minigame;live:boolean;setupOnly?:boolean;onControlHoldChange?:(holding:boolean)=>void};
+type Props = {ctx:Ctx;mg:Minigame;live:boolean;setupOnly?:boolean;startRequested?:boolean;onControlHoldChange?:(holding:boolean)=>void;onTimingChange?:(timing:PongTiming)=>void};
 const emojiList=['👏','🔥','😂','😱','❤️'];
 const dirs=[-1,1];
 const pongServerUrl=process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim();
@@ -28,7 +29,7 @@ export const PongDuel=memo(function PongDuel(props:Props){
  return <PongMatch key={props.mg.id} {...props}/>;
 });
 
-function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
+function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHoldChange,onTimingChange}:Props){
  useLanguage();
  const en=getLanguage()==='en';
  const loc=useCallback((tr:string,english:string)=>en?english:tr,[en]);
@@ -42,12 +43,18 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const height=area.active?Math.max(80,Math.min(rotated?420:320,Math.round(availableWidth*(rotated?1.2:0.78)),area.height-(controls.layout==='column'?310:245))):Math.max(145,Math.min(320,Math.round(availableWidth*0.78),Math.round(screenHeight*0.34)));
  const width=rotated?Math.min(availableWidth,height*0.85):availableWidth;
  const compactControls=screenHeight<780;
- const matchSeconds=Math.max(0,Math.ceil((Date.parse(data.room.phase_ends_at??'')-serverNow())/1000));
- const dedicated=Boolean(pongServerUrl && live && mg.starts_at);
- const waitingForServer=dedicated&&mg.pong_bootstrap_pending===true;
+ const dedicated=Boolean(pongServerUrl && live && (mg.starts_at||startRequested));
+ const [socketTiming,setSocketTiming]=useState<PongTiming|null>(null);
+ const timingRef=useRef<PongTiming|null>(null);
+ const timingCallback=useRef(onTimingChange);
+ const bootstrapPendingRef=useRef(mg.pong_bootstrap_pending);
+ useEffect(()=>{timingCallback.current=onTimingChange;bootstrapPendingRef.current=mg.pong_bootstrap_pending;},[onTimingChange,mg.pong_bootstrap_pending]);
+ const waitingForServer=dedicated&&!socketTiming&&(mg.pong_bootstrap_pending===true||!mg.starts_at);
  const socketRef=useRef<WebSocket|null>(null);
  const [socketReady,setSocketReady]=useState(false);
  const [socketClockReady,setSocketClockReady]=useState(false);
+ const [connectionSlow,setConnectionSlow]=useState(false);
+ const [connectionAttempt,setConnectionAttempt]=useState(0);
  const pongClockOffset=useRef<number|null>(null);
  const pongNow=useCallback(()=>pongClockOffset.current===null ? serverNow() : performance.now()+pongClockOffset.current,[]);
  const [presentedScore,setPresentedScore]=useState<{a:number;b:number}|null>(null);
@@ -78,6 +85,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const [held,setHeld]=useState({up:false,down:false});
  const [choiceBusy,setChoiceBusy]=useState(false);
  const [clock,setClock]=useState(serverNow());
+ const matchSeconds=Math.max(0,Math.ceil((Date.parse(socketTiming?.endsAt??data.room.phase_ends_at??'')-clock)/1000));
  const [startedAt,setStartedAt]=useState<number|null>(null);
  const cheerChannel=useRef<ReturnType<typeof supabase.channel>|null>(null);
  const previousScores=useRef<{a:number;b:number}|null>(null);
@@ -98,7 +106,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const players=useMemo(()=>data.players,[data.players]);
  const playerName=(id?:string)=>players.find(p=>p.id===id)?.nickname??loc('Oyuncu','Player');
 
- const goAt=mg.starts_at?Date.parse(mg.starts_at):0;
+ const goAt=socketTiming?Date.parse(socketTiming.startsAt):mg.starts_at?Date.parse(mg.starts_at):0;
  const clockReady=!dedicated||socketClockReady;
  const countdown=live&&goAt&&!waitingForServer&&startedAt!==goAt?Math.max(0,Math.ceil((goAt-clock)/1000)):0;
  const active=live&&clockReady&&!waitingForServer&&!serverFinished&&goAt>0&&countdown===0&&!data.room.paused&&(!dedicated||(socketReady&&!socketPaused));
@@ -109,7 +117,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  const solo=!!mySide&&state?.[mySide==='A'?'modeA':'modeB']==='solo';
  const directions=useMemo(()=>mySlot?(solo?dirs:[mySlot.endsWith('1')?-1:1]):[],[mySlot,solo]);
  const teamSize=players.filter(p=>p.team_side===me.team_side).length;
- const needsModeChoice=live&&!mg.starts_at&&teamSize===2&&players.length===3;
+ const needsModeChoice=live&&!mg.starts_at&&!startRequested&&teamSize===2&&players.length===3;
 
  useEffect(()=>{
   if(!live||!goAt||!clockReady||waitingForServer)return;
@@ -162,52 +170,105 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
  },[dedicated,mg.id,recordMetric,recordFrameArrival]);
 
  useEffect(()=>{
+  if(!pongServerUrl||!live||mg.starts_at||startRequested)return;
+  // Wake an idle service while players read the rules and choose their controls.
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  void fetch(pongHealthUrl(pongServerUrl),{mode:'no-cors',cache:'no-store',signal:controller.signal})
+   .catch(()=>{}).finally(()=>clearTimeout(timeout));
+  return ()=>{controller.abort();clearTimeout(timeout);};
+ },[live,mg.starts_at,startRequested]);
+
+ useEffect(()=>{
   if(!dedicated||!pongServerUrl)return;
-  let closed=false, finished=false, retries=0;
+  let closed=false, finished=false, retries=0,attempt=0;
   let socket:WebSocket|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined;
+  let authDeadline:ReturnType<typeof setTimeout>|undefined;
+  let joinDeadline:ReturnType<typeof setTimeout>|undefined;
   let lastMessage=performance.now();
-  const reconnect=()=>{
-   if(closed||finished)return;
+  let slowTimeout:ReturnType<typeof setTimeout>|undefined;
+  const showSlowConnection=()=>{if(!slowTimeout)slowTimeout=setTimeout(()=>setConnectionSlow(true),10000);};
+  const connected=()=>{clearTimeout(slowTimeout);slowTimeout=undefined;setConnectionSlow(false);};
+  showSlowConnection();
+  const reconnect=(expected?:WebSocket)=>{
+   if(closed||finished||retry||(expected&&socket!==expected))return;
+   attempt++;
+   clearTimeout(authDeadline);clearTimeout(joinDeadline);
+   const retired=socket;socket=undefined;socketRef.current=null;
+   if(retired){retired.onclose=null;retired.onerror=null;try{retired.close();}catch{}}
    setSocketReady(false);
    setSocketClockReady(false);
-   retry=setTimeout(()=>{void connect();},Math.min(3000,350*2**Math.min(retries++,4)));
+   showSlowConnection();
+   retry=setTimeout(()=>{retry=undefined;void connect();},Math.min(3000,350*2**Math.min(retries++,4)));
   };
   const connect=async()=>{
+   const currentAttempt=++attempt;
+   let deadline:ReturnType<typeof setTimeout>|undefined;
    try{
-    const {data:{session},error}=await supabase.auth.getSession();
-    if(closed)return;
+    const sessionRequest=supabase.auth.getSession();
+    const {data:{session},error}=await Promise.race([sessionRequest,new Promise<never>((_resolve,reject)=>{
+     deadline=setTimeout(()=>reject(new Error('Pong session timed out')),8000);authDeadline=deadline;
+    })]);
+    clearTimeout(deadline);
+    if(closed||currentAttempt!==attempt)return;
     if(error||!session)throw new Error('Pong session unavailable');
     const connection=new WebSocket(pongServerUrl);
     socket=connection;
-    let firstFrame=true;
+    let firstFrame=true,measuredClock=false;
     const clockSamples:{rtt:number;offset:number}[]=[];
     lastMessage=performance.now();
-    connection.onopen=()=>connection.send(JSON.stringify({type:'join',match:mg.id,token:session.access_token}));
+    joinDeadline=setTimeout(()=>reconnect(connection),12000);
+    connection.onopen=()=>{
+     if(!closed&&socket===connection)connection.send(JSON.stringify({type:'join',match:mg.id,token:session.access_token}));
+    };
     connection.onmessage=({data:payload})=>{
      if(closed||socket!==connection)return;
-     let message:{type?:string;state?:State;paused?:boolean;id?:number;serverTime?:number};
+     let message:{type?:string;state?:State;paused?:boolean;id?:number;serverTime?:number;matchId?:string;startsAt?:string;endsAt?:string};
      try { message=JSON.parse(String(payload)); } catch { return; }
-     lastMessage=performance.now();
+     const receivedAt=performance.now();
+     const acceptTiming=()=>{
+      const timing=readPongTiming(message,mg.id);
+      if(!timing)return;
+      const old=timingRef.current;
+      if(!old||old.startsAt!==timing.startsAt||old.endsAt!==timing.endsAt){
+       timingRef.current=timing;setSocketTiming(timing);timingCallback.current?.(timing);
+      }
+      if(!measuredClock&&typeof message.serverTime==='number'&&Number.isFinite(message.serverTime)){
+       // First-frame timing is a conservative fallback if a ping reply is lost.
+       pongClockOffset.current=message.serverTime-receivedAt;
+       setClock(pongNow());setSocketClockReady(true);
+       connected();
+      }
+     };
      if(message?.type==='pong'&&typeof message.id==='number'){
-      const rtt=lastMessage-message.id;
+      const rtt=receivedAt-message.id;
       recordMetric('gameServerRoundTrip',rtt);
-      if(typeof message.serverTime==='number'&&Number.isFinite(message.serverTime)&&rtt>=0&&rtt<1500){
-       clockSamples.push({rtt,offset:message.serverTime-(message.id+lastMessage)/2});
+      if(typeof message.serverTime==='number'&&Number.isFinite(message.serverTime)&&rtt>=0&&rtt<5000){
+       lastMessage=receivedAt;
+       acceptTiming();
+       clockSamples.push({rtt,offset:message.serverTime-(message.id+receivedAt)/2});
        if(clockSamples.length>10)clockSamples.shift();
        const best=clockSamples.reduce((a,b)=>a.rtt<=b.rtt?a:b);
        const current=pongClockOffset.current;
-       pongClockOffset.current=current===null?best.offset:current+(best.offset-current)*0.2;
+       pongClockOffset.current=!measuredClock||current===null?best.offset:current+(best.offset-current)*0.2;
+       measuredClock=true;
        setClock(pongNow());
        setSocketClockReady(true);
+       if(!bootstrapPendingRef.current||timingRef.current)connected();
       }
       return;
      }
+     if(message?.type==='timing'&&!firstFrame&&readPongTiming(message,mg.id)){
+      acceptTiming();setSocketPaused(message.paused===true);lastMessage=receivedAt;return;
+     }
      const frame=message?.state;
      if((message?.type!=='frame'&&message?.type!=='finished')||!frame||!Number.isFinite(frame.x))return;
+     lastMessage=receivedAt;acceptTiming();
      retries=0;
      if(firstFrame){
       firstFrame=false;
+      clearTimeout(joinDeadline);
       socketRef.current=connection;
       setSocketEpoch(epoch=>epoch+1);
       setSocketReady(true);
@@ -225,17 +286,18 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
      setSocketPaused(message.paused===true);
      recordFrameArrival();
     };
-    connection.onerror=()=>connection.close();
+    connection.onerror=()=>reconnect(connection);
     connection.onclose=()=>{
      if(socketRef.current===connection)socketRef.current=null;
-     if(socket===connection)reconnect();
+     reconnect(connection);
     };
-   }catch{reconnect();}
+   }catch{if(!closed&&currentAttempt===attempt)reconnect();}
+   finally{clearTimeout(deadline);}
   };
   void connect();
   const watchdog=setInterval(()=>{
    if(!socket||finished)return;
-   if(performance.now()-lastMessage>5000){socket.close();return;}
+   if(socketRef.current===socket&&performance.now()-lastMessage>5000){reconnect(socket);return;}
    if(socketRef.current===socket&&socket.readyState===1){
     socket.send(JSON.stringify({type:'ping',id:performance.now()}));
    }
@@ -243,11 +305,12 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
   return ()=>{
    closed=true;
    clearTimeout(retry);
+   clearTimeout(authDeadline);clearTimeout(joinDeadline);clearTimeout(slowTimeout);
    clearInterval(watchdog);
    socketRef.current=null;
    socket?.close();
   };
- },[dedicated,mg.id,pongNow,presentScore,recordFrameArrival,recordMetric]);
+ },[dedicated,mg.id,connectionAttempt,pongNow,presentScore,recordFrameArrival,recordMetric]);
 
  // Ağ güncellemeleri yalnızca oyun durumunu sabitler; 60 FPS çizim PongArena içinde yapılır.
  useEffect(()=>{
@@ -417,7 +480,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
   <Card accent={colors.cyan} style={[styles.gameCard,area.active&&{padding:8,gap:5}]}>
    {!area.active&&<View style={styles.matchHeading}>
     <Eyebrow color={colors.cyan}>{loc('PONG DÜELLOSU','PONG DUEL')}</Eyebrow>
-    {live&&mg.starts_at&&!waitingForServer&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
+    {live&&goAt>0&&!waitingForServer&&<Text style={styles.matchTime}>◷ {Number.isFinite(matchSeconds)?matchSeconds:300} {loc('sn','sec')}</Text>}
    </View>}
    {mySide&&live&&<View style={{padding:12,backgroundColor:colors.bg2,borderRadius:14,gap:4}}>
     <Text style={{color:mySide==='A'?colors.teamA:colors.teamB,fontWeight:'700',fontSize:16}}>{rotated?(mySide==='A'?loc('↑ Üstteki çubuk sende','↑ You control the top paddle'):loc('Alttaki çubuk sende ↓','You control the bottom paddle ↓')):mySide==='A'?loc('← Soldaki çubuk sende','← You control the left paddle'):loc('Sağdaki çubuk sende →','You control the right paddle →')}</Text>
@@ -447,8 +510,12 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
    </View>
    {modeChooser}
    {waitingForServer?<Muted>{loc('Oyun sunucusu hazırlanıyor. Maç süresi henüz başlamadı.','Preparing the game server. The match clock has not started yet.')}</Muted>:dedicated&&!socketReady&&!serverFinished&&<Muted>{loc('Oyun sunucusuna bağlanılıyor…','Connecting to the game server…')}</Muted>}
+   {dedicated&&connectionSlow&&(!socketReady||!socketClockReady||waitingForServer)&&!serverFinished&&<View style={{gap:8}}>
+    <Muted>{loc('Bağlantı beklenenden uzun sürdü. Otomatik yeniden deneniyor.','The connection is taking longer than expected. Retrying automatically.')}</Muted>
+    <Btn size="sm" tone="ghost" title={loc('Tekrar bağlan','Reconnect')} onPress={()=>setConnectionAttempt(value=>value+1)}/>
+   </View>}
    {gameError&&<Muted style={styles.error}>{gameError}</Muted>}
-   {mg.starts_at && state ? (
+   {goAt>0 && state ? (
     <View style={styles.arenaContainer}>
      <PongArena orientation={orientation} key={mg.id+':'+socketEpoch} renderDelayMs={dedicated?115:undefined} now={dedicated?pongNow:undefined} onPresentedScore={dedicated?presentScore:undefined} state={state} width={width} height={height} playing={active} waitingForStart={live&&!serverFinished&&(waitingForServer||countdown>0)} mySide={mySide} allowedDirections={directions} held={held}/>
      {countdown>0&&clockReady&&(!dedicated||socketReady)&&<View testID="pong-start-countdown" pointerEvents="none" style={styles.countdownOverlay}><Text style={styles.countdownNumber}>{countdown}</Text><Muted>{loc('Hazır ol! Maç başlıyor…','Get ready! Match starting…')}</Muted></View>}
@@ -465,7 +532,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,onControlHoldChange}:Props){
      {state?.modeB!=='solo'&&<Text style={styles.teamB}>▼ {playerName(state?.b2)}</Text>}
     </View>
    </View>}
-   {mySlot&&live&&mg.starts_at?<View style={[styles.buttonsArea,Platform.OS==='web'&&({touchAction:'none',overscrollBehavior:'contain'} as any)]}>
+   {mySlot&&live&&goAt>0?<View style={[styles.buttonsArea,Platform.OS==='web'&&({touchAction:'none',overscrollBehavior:'contain'} as any)]}>
     {!area.active&&<Title size={16} style={{textAlign:'center'}}>{solo?loc('İki yönü de sen yönetiyorsun.','You control both directions.'):rotated?(directions[0]===-1?loc('SOL yönü sende ◀','You control LEFT ◀'):loc('SAĞ yönü sende ▶','You control RIGHT ▶')):directions[0]===-1?loc('YUKARI yönü sende ▲','You control UP ▲'):loc('AŞAĞI yönü sende ▼','You control DOWN ▼')}</Title>}
     <View style={[styles.paddleControls,{flexDirection:controls.layout,gap:8}]}>
      {pongDirections(directions,controls).map(direction=><Pressable
