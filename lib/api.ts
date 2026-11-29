@@ -165,9 +165,11 @@ export const api = {
   survivorChoose: (mg: string,col: number) => rpc<{row:number;retry:boolean;failed:boolean;attempt:number;lastOutcome:string;reveal:{row:number;greenCol:number;whiteCol:number;selectedCol:number;outcome:string}}>('survivor_choose',{p_minigame:mg,p_col:col}),
   configureMathQuestions: (mg:string,count:1|3|5) => rpc<void>('configure_math_questions',{p_minigame:mg,p_count:count}),
   friendMemoryLeaderboard: (room:string)=>rpc<{player_id:string;nickname:string;correct:number;attempts:number}[]>('friend_memory_leaderboard',{p_room:room}),
+  /* Gizli görevler geçici olarak kapalı; arayüzle birlikte yeniden etkinleştirilebilir.
   partyMySecretMission: (room:string)=>rpc<{key:number;status:'active'|'done'|'skipped'}|null>('party_my_secret_mission',{p_room:room}),
   partySecretMissionFinish: (room:string,status:'done'|'skipped')=>rpc<void>('party_secret_mission_finish',{p_room:room,p_status:status}),
   partySecretMissionResults: (room:string)=>rpc<{player_id:string;key:number;status:string}[]>('party_secret_mission_results',{p_room:room}),
+  */
   partyCourtStart: (room:string,charge:string)=>rpc<string>('party_court_start',{p_room:room,p_charge:charge}),
   partyCourtState: (event:string)=>rpc<{defendant_id:string;prosecutor_id:string;defender_id:string;stage:'speeches'|'voting'|'verdict';speeches:{player_id:string;body:string}[];my_vote:boolean|null;votes_cast:number;votes_total:number;guilty_votes:number|null;innocent_votes:number|null}>('party_court_state',{p_event:event}),
   partyCourtSpeak: (event:string,body:string)=>rpc<void>('party_court_speak',{p_event:event,p_body:body}),

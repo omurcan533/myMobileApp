@@ -9,7 +9,8 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { shortMatchRecap, shortPlayerQuip } from '../lib/resultsRecap';
-import { PARTY_MISSIONS } from '../lib/partyMissions';
+// Gizli görevler geçici olarak kapalı.
+// import { PARTY_MISSIONS } from '../lib/partyMissions';
 import { recordGame } from '../lib/profile';
 import { alpha, colors, teamColor, teamName } from '../lib/theme';
 import { soundFx } from '../lib/soundEffects';
@@ -116,7 +117,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
   const colW = Math.min(320,(Math.min(width-28,680)-12)/2); // sütun genişliği
   const [res, setRes] = useState<GameResults | null>(null);
   const [matchStory,setMatchStory]=useState<MatchMoment[]>([]);
-  const [secretResults,setSecretResults]=useState<{player_id:string;key:number;status:string}[]>([]);
+  // const [secretResults,setSecretResults]=useState<{player_id:string;key:number;status:string}[]>([]);
   const [revealing, setRevealing] = useState(false);
   const [friendScores,setFriendScores]=useState<{player_id:string;nickname:string;correct:number;attempts:number}[]>([]);
   const [ceremonyDismissed,setCeremonyDismissed]=useState(true);
@@ -168,7 +169,10 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
     return () => { active = false; if (revealTimer) clearTimeout(revealTimer); };
   }, [data.room.id, me.team_side]);
 
-  useEffect(()=>{api.matchStory(data.room.id).then(setMatchStory).catch(()=>{});api.partySecretMissionResults(data.room.id).then(setSecretResults).catch(()=>{});},[data.room.id]);
+  useEffect(()=>{
+    api.matchStory(data.room.id).then(setMatchStory).catch(()=>{});
+    // Gizli görevler kapalı: api.partySecretMissionResults(data.room.id).then(setSecretResults).catch(()=>{});
+  },[data.room.id]);
   useEffect(()=>{const timer=setTimeout(()=>setCeremonyReady(true),1300);return ()=>clearTimeout(timer);},[data.room.id]);
 
   useEffect(()=>{api.friendMemoryLeaderboard(data.room.id).then(setFriendScores).catch(()=>{});api.partyLastAgeEvent(data.room.id).then(id=>id?api.partyAgeResults(id).then(setAgeScores):undefined).catch(()=>{});},[data.room.id]);
@@ -248,6 +252,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
         {ageScores.some(score=>score.total>0)&&<View style={{gap:10}}><Text style={s.sectionTitle}>{translate('Yaş Tahmini')}</Text>
           {ageScores.filter(score=>score.total>0).map(score=><View key={score.player_id} style={s.statRow}><Text style={s.body}>{score.correct===score.total?'🏅 ':''}{data.players.find(player=>player.id===score.player_id)?.nickname??translate('Oyuncu')}</Text><Text style={s.body}>{score.correct}/{score.total}</Text></View>)}
         </View>}
+        {/* Gizli görev sonuçları geçici olarak kapalı.
         {!!secretResults.length&&<View style={{gap:14}}><Text style={s.sectionTitle}>{translate('Gizli görevler')}</Text>
           <Muted>{translate('Tamamlama oyuncunun kendi beyanına dayanır.')}</Muted>
           {secretResults.map(mission=><View key={mission.player_id} style={s.note}>
@@ -256,6 +261,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
             <Muted>{translate(mission.status==='done'?'Tamamlandı':mission.status==='skipped'?'Pas geçildi':'Tamamlanmadı')}</Muted>
           </View>)}
         </View>}
+        */}
       </View>}
     </ScrollView>
     <View style={s.actions}>

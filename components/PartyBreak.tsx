@@ -4,7 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Keyboard,KeyboardAvoidingView,Platform,ScrollView,View,TextInput,Modal,Pressable} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {api} from '../lib/api';
-import {PARTY_MISSIONS} from '../lib/partyMissions';
+// Gizli görevler geçici olarak kapalı; yeniden açmak için ilgili blokları etkinleştir.
+// import {PARTY_MISSIONS} from '../lib/partyMissions';
 // import {UcubeCourt} from './UcubeCourt'; // Ucube Mahkemesi şimdilik devre dışı.
 import {Btn,Card,Muted,Sheet,Text,Title} from './ui';
 import type {Player} from '../lib/types';
@@ -48,6 +49,7 @@ useEffect(()=>{
  }).catch(()=>{if(active)setBreakPanel({roomId,open:false});});
  return()=>{active=false;};
 },[canStart,isHost,roomId,autoOffer]);
+/* Gizli görev atama, sorgulama ve tamamlama geçici olarak kapalı.
 const [mission,setMission]=useState<{key:number;status:'active'|'done'|'skipped'}|null>(null);
 const [missionOpen,setMissionOpen]=useState(false);
 const [missionBusy,setMissionBusy]=useState(false);
@@ -61,6 +63,7 @@ useEffect(()=>{
  return ()=>{active=false;clearInterval(timer);};
 },[roomId,hasMission]);
 const finishMission=async(status:'done'|'skipped')=>{setMissionBusy(true);try{await api.partySecretMissionFinish(roomId,status);await refreshMission();}catch(e){setError((e as Error).message);}finally{setMissionBusy(false);}};
+*/
 
 const [tick,setTick]=useState(0);
 useEffect(()=>{const t=setInterval(()=>setTick(Date.now()),1000);return()=>clearInterval(t);},[]);
@@ -87,6 +90,7 @@ const chosen=top.length===1?top[0]:null;
 const threeWinners=event?.prompt?.includes('3 kişi')?[...players].sort((a,b)=>count(b.id)-count(a.id)).slice(0,3):[];
 const submit=(target:string|null,txt:string|null=null)=>{Keyboard.dismiss();return run(()=>api.partyEventVote(event.id,target,txt));};
 const finish=()=>run(()=>api.partyEventFinish(event.id));
+/* Gizli görev kartı geçici olarak kapalı.
 const secretCard=mission?(missionOpen ?
  <Pressable accessibilityRole="button" accessibilityLabel={translate("Gizli görevi gizle")} onPress={()=>setMissionOpen(false)} style={{width:'100%'}}><Card style={{gap:9,backgroundColor:'#18253D',borderWidth:1,borderColor:'#7057A6',width:'100%'}}>
   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:5}}>
@@ -105,10 +109,11 @@ const secretCard=mission?(missionOpen ?
   <Text style={{color:'#D4B8FF',fontSize:12,fontWeight:'900'}}>{mission.status==='done'?'✓':mission.status==='skipped'?'—':'🔒'}</Text>
  </Pressable>
 ):null;
-if(compact&&!event)return hasMission||(canStart&&isHost) ? <View>
- <Btn title={translate("Görevler ve eğlence molası")} tone="ghost" size="sm" onPress={()=>setCompactOpen(true)}/>
+*/
+if(compact&&!event)return /* hasMission|| */ (canStart&&isHost) ? <View>
+ <Btn title={translate("🎉 Eğlence Molası")} tone="ghost" size="sm" onPress={()=>setCompactOpen(true)}/>
  <Sheet visible={compactOpen} onClose={()=>setCompactOpen(false)}>
-  {secretCard}
+  {/* Gizli görevler kapalı: {secretCard} */}
   {canStart&&isHost&&<View style={{gap:8}}>
    <Title size={20}>{translate("🎉 Eğlence Molası")}</Title>
    {EVENTS.map(([kind,label])=><Btn key={kind} title={translate(label)} tone="ghost"
@@ -118,9 +123,9 @@ if(compact&&!event)return hasMission||(canStart&&isHost) ? <View>
   <Btn title={translate("Oyuna Dön")} tone="ghost" onPress={()=>setCompactOpen(false)}/>
  </Sheet>
 </View> : null;
-if(!event&&(!canStart||!isHost||(autoOffer&&breakPanel?.roomId!==roomId)))return secretCard;
+if(!event&&(!canStart||!isHost||(autoOffer&&breakPanel?.roomId!==roomId)))return null; // Gizli görevler kapalı: return secretCard;
 if(!event&&!breakPanel?.open)return <View pointerEvents="box-none" style={{gap:8}}>
- {secretCard}
+ {/* Gizli görevler kapalı: {secretCard} */}
  <View style={{alignSelf:'flex-end'}}>
   <Btn title={translate("🎉 Eğlence Molası")} size="sm" tone="ghost" onPress={()=>{
     setBreakPanel({roomId,open:true});
@@ -129,7 +134,7 @@ if(!event&&!breakPanel?.open)return <View pointerEvents="box-none" style={{gap:8
  </View>
 </View>;
 return <View style={{gap:10}}>
-{secretCard}
+{/* Gizli görevler kapalı: {secretCard} */}
 {!event ? (
  <Card
   gradient={['rgba(221, 233, 255, 0.14)', 'rgba(221, 233, 255, 0)']}
