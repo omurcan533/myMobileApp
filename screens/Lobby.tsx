@@ -97,7 +97,9 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const selectedGames = room.selected_games ?? DEFAULT_GAMES;
   const [editedGames, setDraftGames] = useState<string[]>(() => [...selectedGames]);
   const [editingGames, setEditingGames] = useState(false);
-  const gamesLocked = room.selected_games_locked === true;
+  const [lockConfirmed,setLockConfirmed]=useState(false);
+  const gamesLocked = room.selected_games_locked === true || lockConfirmed;
+  useEffect(()=>{if(room.selected_games_locked===true)setLockConfirmed(false);},[room.selected_games_locked]);
   const [gamesExpanded, setGamesExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -128,7 +130,9 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
     setSavingGames(true);
     try {
       await api.setRoomGames(room.id, draftGames);
+      setLockConfirmed(true);
       setEditingGames(false);
+      setGamesExpanded(false);
       show(translate("Oyun seçimleri kaydedildi ve kilitlendi."), 'success');
     } catch (e) {
       show((e as Error).message, 'error');
@@ -142,6 +146,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
     setSavingGames(true);
     try {
       await api.unlockRoomGames(room.id);
+      setLockConfirmed(false);
       setDraftGames([...selectedGames]);
       setEditingGames(true);
     } catch (e) {
@@ -441,7 +446,10 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
             </View>
           <Pressable accessibilityRole="button" accessibilityState={{expanded:gamesExpanded}}
             onPress={()=>setGamesExpanded(value=>!value)} style={s.expandRow}>
-            <Text style={s.expandLabel}>{translate("Oyun seçimi")} · {room.mode==='quick'?translate("Kısa maç"):room.mode==='standard'?translate("Standart"):room.mode==='long'?translate("Epik"):translate("Özel")}</Text>
+            <View style={{flex:1,minWidth:0,gap:5}}>
+              <Text style={s.expandLabel}>{translate("Oyun seçimi")} · {room.mode==='quick'?translate("Kısa maç"):room.mode==='standard'?translate("Standart"):room.mode==='long'?translate("Epik"):translate("Özel")}</Text>
+              {room.mode==='custom'&&gamesLocked&&!editingGames&&<View style={s.gamesLockedStatus} accessibilityLiveRegion="polite"><Ionicons name="checkmark-circle" size={16} color={colors.violet}/><Text style={s.gamesLockedText}>{translate('Seçimler kilitlendi')}</Text></View>}
+            </View>
             <Ionicons name={gamesExpanded?'chevron-up':'chevron-down'} size={18} color={colors.muted}/>
           </Pressable>
           {gamesExpanded&&gamesPanel}
@@ -522,6 +530,8 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
 }
 
 const s = StyleSheet.create({
+  gamesLockedStatus:{flexDirection:'row',alignItems:'center',gap:6},
+  gamesLockedText:{fontSize:12,lineHeight:18,color:colors.textSoft},
   roomMenuGroup:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',paddingHorizontal:16,overflow:'hidden'},
   roomMenuRow:{minHeight:58,flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
   roomMenuDivider:{borderTopWidth:1,borderTopColor:'#34364D'},

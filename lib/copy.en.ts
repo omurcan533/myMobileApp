@@ -5,6 +5,7 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Oda kodu": "Room code",
   "{0} / {1} seçili": "{0} / {1} selected",
   "En az bir oyun seç.": "Select at least one game.",
+  "Seçimler kilitlendi": "Selections locked",
   "Takım A: {0}, Takım B: {1}": "Team A: {0}, Team B: {1}",
   "Güvenlik · Bildir / Engelle": "Safety · Report / Block",
   "Toplam puan": "Total score",
