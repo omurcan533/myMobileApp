@@ -100,6 +100,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
 
   // Locked selections come straight from the server; edits remain local until saved.
   const draftGames = gamesLocked && !editingGames && !savingGames ? selectedGames : editedGames;
+  const visibleSelectedGames = canEditGames ? draftGames : selectedGames;
 
   const toggleGame = (gameId: string) => {
     if (room.mode !== 'custom' || !me.is_host || gamesLocked && !editingGames || savingGames || busy) return;
@@ -301,22 +302,27 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const gamesPanel = (
     room.mode === 'custom' ? <Reveal delay={80}>
       <Card style={{ gap: 12 }}>
-        <Title size={20}>{translate("Oynamak istediğin oyunları seç")}</Title>
+        <View style={s.gameSelectionHeading}>
+          <Title size={20} style={{flexGrow:1,flexBasis:180,minWidth:0}}>{translate("Oynamak istediğin oyunları seç")}</Title>
+          <Muted style={s.gameSelectionCount}>{format('{0} / {1} seçili',GAME_STYLES.filter(game=>visibleSelectedGames.includes(game.id)).length,GAME_STYLES.length)}</Muted>
+        </View>
         {!me.is_host && <Muted>{translate("Oyun kurucusunun seçtiği türler aşağıda görünüyor.")}</Muted>}
         {me.is_host && (
-          <View style={[s.gameActions, simple && s.compactGameActions]}>
-            <Btn title={translate("Tümünü Seç")} icon="checkmark-done" size="sm" tone="success" disabled={!canEditGames || DEFAULT_GAMES.every((gameId) => draftGames.includes(gameId))} onPress={selectAllGames} style={{ flex: 1 }} />
-            <Btn title={translate("Tümünü Kaldır")} icon="close-circle-outline" size="sm" tone="ghost" disabled={!canEditGames || draftGames.length === 0} onPress={clearAllGames} style={{ flex: 1 }} />
+          <View style={s.selectionActions}>
+            <Pressable accessibilityRole="button" disabled={!canEditGames || DEFAULT_GAMES.every(gameId=>draftGames.includes(gameId))} onPress={selectAllGames} style={({pressed})=>[s.selectionAction,(!canEditGames||DEFAULT_GAMES.every(gameId=>draftGames.includes(gameId)))&&s.selectionActionDisabled,pressed&&{opacity:0.6}]}><Text style={s.selectionActionText}>{translate('Tümünü Seç')}</Text></Pressable>
+            <View style={s.selectionActionDivider}/>
+            <Pressable accessibilityRole="button" disabled={!canEditGames||draftGames.length===0} onPress={clearAllGames} style={({pressed})=>[s.selectionAction,(!canEditGames||draftGames.length===0)&&s.selectionActionDisabled,pressed&&{opacity:0.6}]}><Text style={s.selectionActionText}>{translate('Tümünü Kaldır')}</Text></Pressable>
           </View>
         )}
-        <View style={s.gameGrid}>
-          {GAME_STYLES.map((game) => {
-            const enabled = (canEditGames ? draftGames : selectedGames).includes(game.id);
+        <View style={s.selectionList} testID="game-selection-list">
+          {GAME_STYLES.map((game,index) => {
+            const enabled = visibleSelectedGames.includes(game.id);
             return (
-              <Tap key={game.id} onPress={() => { if (canEditGames) toggleGame(game.id); }} style={[s.gameStyleRow, simple && s.compactGame, enabled && s.gameStyleSelected, !canEditGames && s.gameStyleDisabled]}>
-                <Ionicons name={game.icon} size={18} color={enabled ? colors.cyan : colors.muted} />
-                <Text style={s.gameStyleTitle} numberOfLines={2}>{game.name}</Text>
-                <Ionicons name={enabled ? 'checkbox' : 'square-outline'} size={20} color={enabled ? colors.mint : colors.muted} />
+              <Tap key={game.id} accessibilityRole="checkbox" accessibilityLabel={game.name} accessibilityState={{checked:enabled,disabled:!canEditGames}} aria-checked={enabled} aria-disabled={!canEditGames} disabled={!canEditGames} scaleTo={0.99} onPress={() => toggleGame(game.id)} style={[s.selectionRow,index>0&&s.selectionRowDivider]}>
+                {enabled&&<View style={s.selectionAccent} pointerEvents="none"/>}
+                <Ionicons name={game.icon} size={21} color={colors.textSoft} />
+                <Text style={s.selectionGameName}>{game.name}</Text>
+                <Ionicons name={enabled ? 'checkmark-circle' : 'ellipse-outline'} size={23} color={enabled ? colors.violet : colors.muted} />
               </Tap>
             );
           })}
@@ -328,7 +334,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
             <Btn title={translate("Seçimleri Yap ve Kilitle")} icon="lock-closed" tone="success" loading={savingGames} disabled={busy || draftGames.length === 0} onPress={lockGames} />
           )
         ) : null}
-        <Muted>{savingGames ? translate("Seçimler kaydediliyor…") : gamesLocked && !editingGames ? translate("Seçimler kilitlendi. Değiştirmek için Yeniden Belirle butonunu kullan.") : me.is_host ? translate("Seçimlerini tamamla ve tek seferde kaydet. Yalnızca Pong seçerek doğrudan Pong maçı test edebilirsin. En az bir oyun seç.") : translate("Seçimleri yalnızca oda kurucusu değiştirebilir.")}</Muted>
+        <Muted style={{fontSize:12,lineHeight:18}}>{savingGames ? translate("Seçimler kaydediliyor…") : gamesLocked && !editingGames ? translate("Seçimler kilitlendi. Değiştirmek için Yeniden Belirle butonunu kullan.") : me.is_host ? translate('En az bir oyun seç.') : translate("Seçimleri yalnızca oda kurucusu değiştirebilir.")}</Muted>
       </Card>
     </Reveal> : <Card style={{gap:8}}><Title size={20}>{translate("🎲 Rastgele Oyunlar")}</Title><Muted>{translate("Bu modda oyunlar oda açılırken otomatik seçildi. Her yeni odada farklı bir karışım oluşur.")}</Muted><View style={s.gameGrid}>{GAME_STYLES.filter(g=>selectedGames.includes(g.id)).map(g=><View key={g.id} style={[s.gameStyleRow,simple && s.compactGame,s.gameStyleSelected]}><Ionicons name={g.icon} size={18} color={colors.cyan}/><Text style={s.gameStyleTitle}>{g.name}</Text></View>)}</View></Card>
   );
@@ -502,6 +508,18 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
 }
 
 const s = StyleSheet.create({
+  gameSelectionHeading:{flexDirection:'row',alignItems:'center',gap:12,flexWrap:'wrap'},
+  gameSelectionCount:{fontSize:12,fontVariant:['tabular-nums']},
+  selectionActions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10},
+  selectionAction:{minHeight:44,justifyContent:'center',paddingHorizontal:2},
+  selectionActionText:{fontSize:13,color:colors.textSoft},
+  selectionActionDisabled:{opacity:0.4},
+  selectionActionDivider:{width:1,height:15,backgroundColor:colors.borderLight},
+  selectionList:{borderRadius:16,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',overflow:'hidden'},
+  selectionRow:{position:'relative',flexDirection:'row',alignItems:'center',gap:12,minHeight:54,paddingVertical:13,paddingLeft:18,paddingRight:12},
+  selectionRowDivider:{borderTopWidth:1,borderTopColor:'#34364D'},
+  selectionAccent:{position:'absolute',left:7,top:15,bottom:15,width:3,borderRadius:2,backgroundColor:colors.violet},
+  selectionGameName:{flex:1,minWidth:0,fontSize:14,lineHeight:21,color:colors.text},
   scroll: { gap: 16, paddingBottom: 30, paddingTop: 6 },
   welcomeHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},
   welcomeEyebrow: {color:colors.muted,fontSize:13},
