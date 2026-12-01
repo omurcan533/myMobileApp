@@ -374,3 +374,17 @@ test('parent receives the same clock offset as the court and final scores overri
   assert.equal(arena.props.state.scoreA,1);assert.equal(arena.props.playing,false);
  }finally{h.close();}
 });
+
+test('the header clock advances monotonically and ignores corrections to the unrelated room clock',()=>{
+ let value,effect,callback,general=1000,monotonic=500;
+ const react={useState(init){value??=init();return[value,next=>value=next];},useEffect(fn){effect=fn;}};
+ const exports={};
+ const source=ts.transpileModule(readFileSync(new URL('../hooks/useNow.ts',import.meta.url),'utf8'),
+  {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+ vm.runInNewContext(source,{exports,require:name=>name==='react'?react:{serverNow:()=>general},
+  performance:{now:()=>monotonic},setInterval:fn=>{callback=fn;return 1;},clearInterval(){}});
+ assert.equal(exports.useNow(1000,10000),10500);effect();
+ general=-50000;monotonic=1500;callback();
+ assert.equal(exports.useNow(1000,10000),11500);
+ assert.equal(exports.useNow(1000,null),-50000,'other games retain their existing server clock');
+});

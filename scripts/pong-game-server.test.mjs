@@ -205,3 +205,34 @@ test('the socket delivers changed pause and resume deadlines without a room refe
   assert.ok(Number.isFinite(timing.serverTime));assert.equal(socket.readyState,WebSocket.OPEN);
  }finally{socket.close();await server.close();}
 });
+
+test('a checkpoint arriving after timeout waits for the final simulated goal', {timeout:9000},async()=>{
+ let endsAt=0;const packets=[];let delayed=false;
+ const app=createGameServer({
+  async player(){return 'alice';},
+  async sync(_id,_owner,packet){
+   if(!packet){
+    const now=Date.now();endsAt=now+1000;
+    return {status:'live',state:state({x:0.57,y:0.9,vx:0.46,vy:0}),paused:false,
+     startsAt:new Date(now-100).toISOString(),endsAt:new Date(endsAt).toISOString()};
+   }
+   packets.push(packet);
+   if(!delayed){delayed=true;await delay(450);}
+   const done=Date.now()>=endsAt&&Date.parse(packet.tick)>=endsAt;
+   return {status:done?'done':'live',state:packet,paused:false,
+    startsAt:new Date(endsAt-1100).toISOString(),endsAt:new Date(endsAt).toISOString()};
+  },
+ });
+ let socket;
+ try{
+  await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+  socket=new WebSocket('ws://127.0.0.1:'+app.server.address().port+'/pong');
+  const messages=[];socket.addEventListener('message',event=>messages.push(JSON.parse(event.data)));
+  await once(socket,'open');socket.send(JSON.stringify({type:'join',match:id,token:'alice'}));
+  await once(socket,'close');
+  assert.equal(packets[0].scoreA,0,'first checkpoint precedes the goal');
+  const final=messages.find(message=>message.type==='finished');
+  assert.ok(final);assert.equal(final.state.scoreA,1);
+  assert.equal(Date.parse(final.state.tick),endsAt);
+ }finally{socket?.close();await app.close();}
+});
