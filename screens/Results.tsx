@@ -3,6 +3,7 @@ import { getLanguage, translate, useLanguage, format, languageLocale } from '../
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CanvasBoard } from '../components/Canvas';
 import {
   Btn, Float, Muted, RoomExitButton, Screen, Title, Text, useToast,
@@ -208,14 +209,35 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
       <OutcomeCard testID="match-outcome" mySide={me.team_side} winner={champ}
         scores={{ A: res.teams.A.score, B: res.teams.B.score }} badge={translate('Maç tamamlandı')}
         reason={champ ? (champ === me.team_side ? translate('Tebrikler, sizin takımınız kazandı.') : translate('Bu maç rakibin. Rövanşta yeniden deneyin.')) : translate('İki takım da aynı puanı topladı.')} />
-      <View style={{gap:8,paddingVertical:8}}>
+      <View style={s.summaryCard} testID="match-summary-card">
+        <LinearGradient colors={['#202744', '#151831']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <View style={s.summaryAccent} pointerEvents="none" />
         <Text style={s.sectionTitle}>{translate('Maçın özeti')}</Text>
+        <View style={s.summaryHeadline}>
+          <Text display numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={s.summaryScore}
+            accessibilityLabel={format('Takım A: {0}, Takım B: {1}', res.teams.A.score, res.teams.B.score)}>
+            {res.teams.A.score}–{res.teams.B.score}
+          </Text>
+          <View style={s.summaryDivider} />
+          <Text style={s.summaryWinner}>{champ ? format('{0} kazandı', teamName(champ)) : translate('Berabere!')}</Text>
+        </View>
         <Text style={s.body}>{shortMatchRecap(res,getLanguage()==='en')}</Text>
       </View>
-      <View style={{gap:7,paddingVertical:8}}>
+      <View style={s.designCard} testID="design-vote-card">
+        <LinearGradient colors={['#302052', '#211A41']} start={{x:0,y:0}} end={{x:1,y:1}}
+          style={StyleSheet.absoluteFill} pointerEvents="none" />
         <Text style={s.sectionTitle}>{translate('Tasarım oylaması')}</Text>
-        <Text style={{fontSize:18,fontWeight:'600',color:res.funny_winner?teamColor(res.funny_winner):colors.text}}>{res.funny_winner?teamName(res.funny_winner):translate('Oylar eşit')}</Text>
-        <Muted>{translate('Bu seçim eğlence içindir; maç puanını değiştirmez.')}</Muted>
+        <View style={s.designWinnerRow}>
+          <View style={s.designIcon}><Ionicons name="sparkles-outline" size={28} color={colors.teamB} /></View>
+          <View style={s.designWinnerText}>
+            <Title size={24}>{res.funny_winner ? teamName(res.funny_winner) : translate('Oylar eşit')}</Title>
+            {res.funny_winner && <Muted>{translate('Tasarımın favorisi')}</Muted>}
+          </View>
+        </View>
+        <View style={s.designInfo}>
+          <Ionicons name="information-circle-outline" size={18} color={colors.textSoft} />
+          <Muted style={s.designInfoText}>{translate('Bu seçim eğlence içindir; maç puanını değiştirmez.')}</Muted>
+        </View>
       </View>
       <Btn title={translate('Ödül törenini izle')} size="md" tone="ghost" icon="play-outline" onPress={()=>setCeremonyDismissed(false)}/>
       <Btn title={detailsOpen?translate('Ayrıntıları gizle'):translate('Maç ayrıntıları')} size="md" tone="ghost" icon={detailsOpen?'chevron-up':'chevron-down'} onPress={()=>setDetailsOpen(value=>!value)}/>
@@ -277,6 +299,18 @@ const s=StyleSheet.create({
   body:{fontSize:14,lineHeight:23,fontWeight:'400',color:colors.textSoft},
   small:{fontSize:12,lineHeight:18,fontWeight:'400',color:colors.muted},
   sectionTitle:{fontSize:18,lineHeight:24,fontWeight:'600',color:colors.text},
+  summaryCard:{position:'relative',overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,paddingLeft:22,gap:12},
+  summaryAccent:{position:'absolute',top:0,bottom:0,left:0,width:4,backgroundColor:colors.violet},
+  summaryHeadline:{flexDirection:'row',alignItems:'center',gap:14},
+  summaryScore:{fontSize:36,lineHeight:44,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums'],flexShrink:1,maxWidth:'48%'},
+  summaryDivider:{width:1,height:32,backgroundColor:colors.borderLight},
+  summaryWinner:{flex:1,minWidth:0,fontSize:16,lineHeight:23,fontWeight:'700',color:colors.text},
+  designCard:{position:'relative',overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:'#57417B',padding:18,gap:16},
+  designWinnerRow:{flexDirection:'row',alignItems:'center',gap:16},
+  designIcon:{width:58,height:58,borderRadius:29,borderWidth:1,borderColor:'#705298',backgroundColor:'#483064',alignItems:'center',justifyContent:'center'},
+  designWinnerText:{flex:1,minWidth:0,gap:4,paddingLeft:16,borderLeftWidth:1,borderLeftColor:'#705298'},
+  designInfo:{flexDirection:'row',alignItems:'flex-start',gap:9,paddingTop:12,borderTopWidth:1,borderTopColor:'#57417B'},
+  designInfoText:{flex:1,minWidth:0,fontSize:12,lineHeight:18},
   note:{gap:7,paddingBottom:14,borderBottomWidth:1,borderColor:colors.border},
   statRow:{flexDirection:'row',justifyContent:'space-between',gap:12},
   actions:{gap:8,paddingTop:12},
