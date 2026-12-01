@@ -404,31 +404,28 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
           </View>
           <View style={{gap:10}}>
             <Title size={32}>{translate("Herkes burada mı?")}</Title>
-            <Muted>{translate("Kodu arkadaşlarınla paylaş.")}</Muted>
+            <Muted>{translate("Arkadaşların gelince başlayın.")}</Muted>
           </View>
-          <Card style={{gap:16}}>
-            <View style={s.inviteCodeRow}>
-              <Text display style={s.inviteCode}>{room.code}</Text>
+          <View style={s.inviteCodeRow}>
+              <Text style={s.inviteCode}>{translate('Oda kodu')}: {room.code}</Text>
               <Pressable accessibilityRole="button" onPress={share} style={s.inviteLink}>
-                <Ionicons name="share-outline" size={19} color={colors.mint} />
+                <Ionicons name="share-outline" size={19} color={colors.textSoft} />
                 <Text style={s.inviteLinkText}>{translate("Davet et")}</Text>
               </Pressable>
-            </View>
-            <View style={s.inviteDivider} />
+          </View>
             <View style={s.playersHead}>
               <Text style={s.playerCountLabel}>{format("{0} oyuncu", players.length)}</Text>
               <Muted numberOfLines={1} style={s.hostNickname}>{translate("Kurucu:")} {players.find(player=>player.is_host)?.nickname}</Muted>
             </View>
-            <View style={s.welcomePlayerGrid}>
-              {players.map(player=><View key={player.id} style={s.welcomePlayer}>
-                <Avatar source={avatarFor(player.nickname,player.avatar_id)} size={38} ring={player.id===me.id?colors.mint:colors.borderLight} glow={false} />
+            <View style={s.welcomePlayerGrid} testID="lobby-player-card">
+              {players.map((player,index)=><View key={player.id} style={[s.welcomePlayer,index>=2&&s.welcomePlayerNextRow]}>
+                <Avatar source={avatarFor(player.nickname,player.avatar_id)} size={34} ring={player.id===me.id?colors.violet:colors.borderLight} glow={false} />
                 <View style={{flex:1,minWidth:0,gap:3}}>
                   <Text numberOfLines={1} style={s.welcomePlayerName}>{player.nickname}</Text>
                   {(player.id===me.id||player.is_host)&&<Text style={s.welcomePlayerRole}>{player.id===me.id?translate("Sen"):translate("Kurucu")}</Text>}
                 </View>
               </View>)}
             </View>
-          </Card>
           <Pressable accessibilityRole="button" accessibilityState={{expanded:gamesExpanded}}
             onPress={()=>setGamesExpanded(value=>!value)} style={s.expandRow}>
             <Text style={s.expandLabel}>{translate("Oyun seçimi")} · {room.mode==='quick'?translate("Kısa maç"):room.mode==='standard'?translate("Standart"):room.mode==='long'?translate("Epik"):translate("Özel")}</Text>
@@ -508,18 +505,18 @@ const s = StyleSheet.create({
   scroll: { gap: 16, paddingBottom: 30, paddingTop: 6 },
   welcomeHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},
   welcomeEyebrow: {color:colors.muted,fontSize:13},
-  inviteCodeRow: {flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
-  inviteCode: {fontSize:32,letterSpacing:4,color:colors.text},
+  inviteCodeRow: {flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10,paddingBottom:8,borderBottomWidth:1,borderBottomColor:colors.border},
+  inviteCode: {flex:1,minWidth:0,fontSize:13,lineHeight:20,color:colors.textSoft},
   inviteLink: {flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingHorizontal:4},
-  inviteLinkText: {color:colors.mint,fontSize:13,fontWeight:'700'},
-  inviteDivider: {height:1,backgroundColor:colors.border},
+  inviteLinkText: {color:colors.textSoft,fontSize:13,fontWeight:'600'},
   playerCountLabel: {color:colors.text,fontWeight:'700',flexShrink:0},
   hostNickname: {flex:1,minWidth:0,textAlign:'right',marginLeft:8},
-  welcomePlayerGrid: {flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:8},
-  welcomePlayer: {width:'48%',flexGrow:1,flexBasis:'44%',flexDirection:'row',alignItems:'center',gap:7,paddingVertical:6,minWidth:0},
+  welcomePlayerGrid: {flexDirection:'row',flexWrap:'wrap',columnGap:12,paddingHorizontal:12,paddingVertical:4,borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33'},
+  welcomePlayer: {width:'48%',flexGrow:0,flexBasis:'47%',flexDirection:'row',alignItems:'center',gap:8,paddingVertical:12,minWidth:0},
+  welcomePlayerNextRow: {borderTopWidth:1,borderTopColor:'#34364D'},
   welcomePlayerName: {fontSize:13,color:colors.text},
   welcomePlayerRole: {fontSize:11,color:colors.muted},
-  expandRow: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:8,minHeight:44},
+  expandRow: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:14,paddingHorizontal:15,minHeight:52,borderRadius:14,backgroundColor:'#1B1E33',borderWidth:1,borderColor:'#2C2F46'},
   expandLabel: {color:colors.textSoft,fontSize:14,flex:1},
   welcomeStart: {gap:12,paddingTop:10,paddingBottom:8},
   lobbyExitActions: { gap: 12 },
