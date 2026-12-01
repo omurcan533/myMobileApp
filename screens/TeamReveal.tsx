@@ -1282,7 +1282,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(0, 229, 255, 0.16)',
+    backgroundColor: 'rgba(167, 123, 255, 0.16)',
   },
   rollingText: { color: colors.cyan, fontSize: 13, fontWeight: '800' },
   totalBadge: {

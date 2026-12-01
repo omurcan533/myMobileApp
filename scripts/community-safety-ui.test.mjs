@@ -10,7 +10,7 @@ function mount(file,props,service){
  useState(v){const i=index++;if(!(i in slots))slots[i]=v;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;}];},
  useRef(v){const i=index++;return slots[i]??={current:v};},useCallback:f=>f,
  useEffect(f,deps){const i=index++;if(!slots[i]||deps.some((v,j)=>v!==slots[i][j])){slots[i]=deps;effects.push(f);}}};react.default=react;
- const modules={react,'react-native':{View:'View',ScrollView:'ScrollView',Linking:{openURL:async()=>{}}},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:0})},'./ui':new Proxy({},{get:(_,k)=>k}),'./PrivacyInfo':{PrivacyInfo:'PrivacyInfo'},'../lib/communitySafety':{communitySafety:service,COMMUNITY_URL:'https://example.test/community'},'../lib/i18n':{useLanguage:()=> 'en'},'../lib/theme':{colors:{bg:'#050a14',red:'#ff0000'}}};
+ const modules={react,'react-native':{View:'View',ScrollView:'ScrollView',Linking:{openURL:async()=>{}}},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:0})},'./ui':new Proxy({},{get:(_,k)=>k}),'./PrivacyInfo':{PrivacyInfo:'PrivacyInfo'},'../lib/communitySafety':{communitySafety:service,COMMUNITY_URL:'https://example.test/community'},'../lib/roomSafetyContext':{RoomSafetyContext:{Provider:'SafetyProvider'}},'../lib/i18n':{useLanguage:()=> 'en'},'../lib/theme':{colors:{bg:'#050a14',red:'#ff0000'}}};
  const exports={};const js=ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
  vm.runInNewContext(js,{exports,require:n=>{assert.ok(n in modules,n);return modules[n];},console});const C=exports.CommunityGate??exports.RoomSafety;
  return {render(){index=0;const tree=C(props);for(const f of effects.splice(0))f();return tree;}};
@@ -29,10 +29,23 @@ test('failed acceptance and restricted accounts never expose gameplay; privacy/d
 });
 test('report submits the selected subject once, even on duplicate taps; submitted details are preserved on failure',async()=>{
  let resolve;const pending=new Promise(r=>{resolve=r;});const calls=[];const h=mount('../components/RoomSafety.tsx',{ctx},{report:async(...a)=>{calls.push(a);await pending;return 'abcd1234-rest';}});
- button(h.render(),'Safety · Report / Block').onPress();button(h.render(),'Bob').onPress();let t=h.render();nodes(t).find(n=>n.type==='Input').props.onChangeText('visible message');t=h.render();const submit=button(t,'Submit report');submit.onPress();submit.onPress();assert.equal(calls.length,1);assert.deepEqual(calls[0],['room','target','player','harassment','visible message']);resolve();await flush();assert.ok(nodes(h.render()).some(n=>n.props?.children?.some(x=>typeof x==='string'&&x.includes('abcd1234'))));
- const failed=mount('../components/RoomSafety.tsx',{ctx},{report:async()=>{throw Error('offline');}});button(failed.render(),'Safety · Report / Block').onPress();button(failed.render(),'Bob').onPress();nodes(failed.render()).find(n=>n.type==='Input').props.onChangeText('keep details');button(failed.render(),'Submit report').onPress();await flush();assert.equal(nodes(failed.render()).find(n=>n.type==='Input').props.value,'keep details');
+ h.render().props.value();button(h.render(),'Bob').onPress();let t=h.render();nodes(t).find(n=>n.type==='Input').props.onChangeText('visible message');t=h.render();const submit=button(t,'Submit report');submit.onPress();submit.onPress();assert.equal(calls.length,1);assert.deepEqual(calls[0],['room','target','player','harassment','visible message']);resolve();await flush();assert.ok(nodes(h.render()).some(n=>n.props?.children?.some(x=>typeof x==='string'&&x.includes('abcd1234'))));
+ const failed=mount('../components/RoomSafety.tsx',{ctx},{report:async()=>{throw Error('offline');}});failed.render().props.value();button(failed.render(),'Bob').onPress();nodes(failed.render()).find(n=>n.type==='Input').props.onChangeText('keep details');button(failed.render(),'Submit report').onPress();await flush();assert.equal(nodes(failed.render()).find(n=>n.type==='Input').props.value,'keep details');
 });
 test('block requires a separate confirmation; failed server block never leaves and successful block leaves once',async()=>{
  for(const fail of [true,false]){let calls=0,left=0;const h=mount('../components/RoomSafety.tsx',{ctx:{...ctx,onLeave(){left++;}}},{block:async()=>{calls++;if(fail)throw Error('offline');}});
- button(h.render(),'Safety · Report / Block').onPress();button(h.render(),'Bob').onPress();button(h.render(),'Block player').onPress();assert.equal(calls,0);const confirm=button(h.render(),'Block and leave room');confirm.onPress();confirm.onPress();await flush();assert.equal(calls,1);assert.equal(left,fail?0:1);}
+ h.render().props.value();button(h.render(),'Bob').onPress();button(h.render(),'Block player').onPress();assert.equal(calls,0);const confirm=button(h.render(),'Block and leave room');confirm.onPress();confirm.onPress();await flush();assert.equal(calls,1);assert.equal(left,fail?0:1);}
+});
+
+test('room safety opens on demand without reserving footer space and keeps gameplay mounted',()=>{
+ const h=mount('../components/RoomSafety.tsx',{ctx,children:'gameplay'},{});
+ const tree=h.render();
+ assert.equal(tree.type,'SafetyProvider');
+ assert.ok(tree.props.children.includes('gameplay'));
+ assert.equal(nodes(tree).find(n=>n.type==='Sheet').props.visible,false);
+ assert.equal(nodes(tree).some(n=>n.props?.title==='Safety · Report / Block'),false);
+ tree.props.value();
+ assert.equal(nodes(h.render()).find(n=>n.type==='Sheet').props.visible,true);
+ button(h.render(),'Close').onPress();
+ assert.equal(nodes(h.render()).find(n=>n.type==='Sheet').props.visible,false);
 });

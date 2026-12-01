@@ -563,7 +563,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
             <>
               <Reveal>
                 <View style={s.profileHero}>
-                  <LinearGradient colors={['#12305C', '#0A1830', '#1B1040']} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={['#28204F', '#10132C', '#21194F']} style={StyleSheet.absoluteFill} />
                   <Float amount={5}>
                     <Avatar source={avatarFor(displayName, avatarId)} size={104} ring={colors.gold} />
                   </Float>

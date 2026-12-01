@@ -1,4 +1,5 @@
 import { translate } from '../lib/i18n';
+import { OutcomeCard } from './OutcomeCard';
 import React,{useEffect,useState} from 'react';
 import {View,TextInput} from 'react-native';
 import {api} from '../lib/api';
@@ -144,10 +145,10 @@ export function UcubeCourt({eventId,players,myId}:{eventId:string;players:Player
     </View>}
    <Muted>{translate("Oylar:")} {court.votes_cast}/{court.votes_total}</Muted>
   </Card>}
-  {verdict&&<Card style={{gap:9,backgroundColor:'#2C2140',borderWidth:1,borderColor:'#FFD18C'}}>
-   <Title size={24}>{translate("🔔 KARAR AÇIKLANDI!")}</Title>
-   <Title size={21}>{guilty===innocent?translate("🤝 Jüri ikiye bölündü!"):guilty>innocent?translate("😂 SUÇLU BULUNDU!"):translate("😇 BERAAT ETTİ!")}</Title>
-   <Text style={{color:'#FFFFFF',fontSize:17}}>{translate("Suçlu:")} {guilty}  {translate("oy · Beraat:")} {innocent}  {translate("oy")}</Text>
+  {verdict&&<OutcomeCard mySide={null} winner={null} emblem="gavel"
+   title={guilty===innocent?translate("🤝 Jüri ikiye bölündü!"):guilty>innocent?translate("😂 SUÇLU BULUNDU!"):translate("😇 BERAAT ETTİ!")}
+   reason={translate('🔔 KARAR AÇIKLANDI!')}>
+   <Text style={{color:'#FFFFFF',fontSize:17,textAlign:'center'}}>{translate("Suçlu:")} {guilty}  {translate("oy · Beraat:")} {innocent}  {translate("oy")}</Text>
    {guilty>innocent
     ?<View style={{padding:12,borderRadius:12,backgroundColor:'#3C2B52',gap:6}}>
       <Title size={17}>{translate("🎭 Mahkemenin Eğlenceli Kararı")}</Title>
@@ -155,7 +156,7 @@ export function UcubeCourt({eventId,players,myId}:{eventId:string;players:Player
       <Muted>{translate("Bu karar tamamen şaka amaçlıdır; sanık isterse pas geçebilir.")}</Muted>
      </View>
     :<Muted>{guilty===innocent?translate("Jüri anlaşamadı; bu kez ceza yok!"):translate("Beraat! Sanık özgür, suçlamalar düşürüldü. 🎉")}</Muted>}
-  </Card>}
+  </OutcomeCard>}
   {!!error&&<Text style={{color:'#FF9BAA'}}>{error}</Text>}
  </View>;
 }

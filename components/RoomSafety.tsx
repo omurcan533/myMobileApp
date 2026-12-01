@@ -1,14 +1,14 @@
 import React,{useRef,useState} from 'react';
 import {View} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {RoomSafetyContext} from '../lib/roomSafetyContext';
 import {Btn,Card,Input,Muted,Sheet,Text,Title} from './ui';
 import {communitySafety,type ReportReason,type ReportSubject} from '../lib/communitySafety';
 import {useLanguage} from '../lib/i18n';
 import {colors} from '../lib/theme';
 import type {Ctx,Player} from '../lib/types';
 type Selection={subject:ReportSubject;player:Player|null;label:string};
-export function RoomSafety({ctx}:{ctx:Ctx}){
- const en=useLanguage()==='en';const loc=(tr:string,english:string)=>en?english:tr;const insets=useSafeAreaInsets();
+export function RoomSafety({ctx,children}:{ctx:Ctx;children:React.ReactNode}){
+ const en=useLanguage()==='en';const loc=(tr:string,english:string)=>en?english:tr;
  const [open,setOpen]=useState(false),[target,setTarget]=useState<Selection|null>(null),[blocking,setBlocking]=useState(false),[reason,setReason]=useState<ReportReason>('harassment'),[details,setDetails]=useState(''),[success,setSuccess]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);const locked=useRef(false);
  const close=()=>{if(!locked.current){setOpen(false);setTarget(null);setBlocking(false);setError('');setSuccess('');setDetails('');}};
  const select=(selection:Selection)=>{setTarget(selection);setBlocking(false);setDetails('');setError('');setSuccess('');};
@@ -17,8 +17,8 @@ export function RoomSafety({ctx}:{ctx:Ctx}){
   else{const id=await communitySafety.report(ctx.data.room.id,target.player?.id??null,target.subject,reason,details);setSuccess(loc('Bildirim kaydedildi. İnceleme referansı: ','Report saved. Review reference: ')+id.slice(0,8));setTarget(null);setDetails('');}
  }catch(e){setError((e as Error).message);}finally{locked.current=false;setBusy(false);}};
  const reasons:[ReportReason,string][]=[['harassment',loc('Taciz / tehdit','Harassment / threats')],['hate',loc('Nefret söylemi','Hate speech')],['sexual',loc('Cinsel içerik','Sexual content')],['personal_data',loc('Özel bilgi paylaşımı','Private information')],['other',loc('Diğer','Other')]];
- return <>
- <View style={{flexShrink:0,backgroundColor:colors.bg,paddingHorizontal:16,paddingTop:10,paddingBottom:Math.max(insets.bottom,4)}}><Btn title={loc('Güvenlik · Bildir / Engelle','Safety · Report / Block')} icon="shield-checkmark-outline" tone="ghost" size="sm" onPress={()=>setOpen(true)}/></View>
+ return <RoomSafetyContext.Provider value={()=>setOpen(true)}>
+ {children}
  <Sheet visible={open} onClose={close}><Title size={22}>{loc('Oyuncu ve içerik güvenliği','Player and content safety')}</Title>
  {!target?<>
  {!!success&&<Text accessibilityRole="alert">{success}</Text>}
@@ -41,5 +41,5 @@ export function RoomSafety({ctx}:{ctx:Ctx}){
  </>}
  {!!error&&<Text accessibilityRole="alert" style={{color:colors.red}}>{error}</Text>}
  <Btn title={loc('Kapat','Close')} tone="ghost" disabled={busy} onPress={close}/>
- </Sheet></>;
+ </Sheet></RoomSafetyContext.Provider>;
 }

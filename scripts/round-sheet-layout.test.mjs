@@ -22,10 +22,10 @@ function mount(file,exportName,initial){
  const modules={
   react,'react/jsx-runtime':{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},
   'react-native':{Animated,PanResponder:{create:handlers=>({panHandlers:handlers})},Platform:{OS:'ios'},Pressable:'Pressable',View:'View',ScrollView:'ScrollView',Modal:'Modal',KeyboardAvoidingView:'KeyboardAvoidingView',StyleSheet:{create:v=>v,flatten,absoluteFill:{position:'absolute',top:0,left:0,bottom:0,right:0}}},
-  'expo-linear-gradient':{LinearGradient:'Gradient'},'expo-blur':{BlurView:'Blur'},'@expo/vector-icons':{Ionicons:'Icon'},
+  'expo-linear-gradient':{LinearGradient:'Gradient'},'expo-blur':{BlurView:'Blur'},'@expo/vector-icons':{Ionicons:'Icon',MaterialCommunityIcons:'Icon'},
   'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},
   '../lib/i18n':{translate:v=>v,format:(s,...values)=>s.replace(/\{(\d+)\}/g,(_,i)=>values[i])},
-  '../lib/theme':theme,'../lib/soundEffects':{},'../lib/haptics':{},'../lib/serverTime':{serverNow:()=>1000},
+  './ScreenBackdrop':{ScreenBackdrop:'ScreenBackdrop'},'../lib/roomSafetyContext':{useRoomSafety:()=>null},'../lib/theme':theme,'../lib/soundEffects':{},'../lib/haptics':{},'../lib/serverTime':{serverNow:()=>1000},
   '../lib/pongTimeline':timeline,'../lib/pongPresentation':presentation,'../lib/minigameVariant':{minigameVariant:()=> 'pong'},
   './ui':{Text:'Text',Muted:'Muted',Title:'Title',Btn:'Btn',Card:'Card'},
  };
@@ -72,13 +72,21 @@ test('practice arrows use equal icon boxes and equally sized buttons',()=>{
  assert.deepEqual(flatten(icons[0].props.style),flatten(icons[1].props.style));
 });
 
-test('score cards put my team first and distinguish cumulative score from this round’s award',()=>{
- const h=mount('../components/TeamScoreCards.tsx','TeamScoreCards',{mySide:'B',scores:{A:6,B:4},winner:'A',roundReward:'+2 puan'});
+test('score cards keep A and B positions stable, identify my side and inset the score',()=>{
+ const h=mount('../components/TeamScoreCards.tsx','TeamScoreCards',{mySide:'B',scores:{A:6,B:4},winner:'A'});
  const cards=nodes(h.render()).filter(n=>n.props?.testID?.startsWith('score-card'));
- assert.equal(cards[0].props.testID,'score-card-B');assert.match(text(cards[0]),/Senin takımın.*Takım B.*4.*Toplam puan.*Bu tur: \+0 puan/);
- assert.match(text(cards[1]),/Rakip takım.*Takım A.*6.*Toplam puan.*Bu tur: \+2 puan/);
- const draw=h.render({mySide:'A',scores:{A:2,B:2},winner:null,roundReward:'+2 puan'});
- assert.equal(nodes(draw).filter(n=>n.type==='Text'&&text(n)==='Bu tur: +0 puan').length,2);
+ assert.equal(cards[0].props.testID,'score-card-A');
+ assert.equal(cards[1].props.testID,'score-card-B');
+ assert.match(text(cards[0]),/Takım A.*Rakip takım.*6/);
+ assert.match(text(cards[1]),/Takım B.*Senin takımın.*4/);
+ const winnerIcons=nodes(cards[0]).filter(n=>n.type==='Icon'&&n.props.name==='crown');
+ assert.equal(winnerIcons.length,1);
+ const score=nodes(cards[0]).find(n=>n.props?.accessibilityLabel==='Toplam puan: 6');
+ assert.ok(score);
+ const group=nodes(cards[0]).find(n=>n.props?.children===score || (Array.isArray(n.props?.children)&&n.props.children.includes(score)));
+ assert.equal(flatten(group.props.style).marginHorizontal,6);
+ const draw=h.render({mySide:'A',scores:{A:2,B:2},winner:null});
+ assert.equal(nodes(draw).filter(n=>n.type==='Icon'&&n.props.name==='crown').length,0);
 });
 
 test('a sheet follows a downward handle drag; short, upward and interrupted drags restore it',()=>{

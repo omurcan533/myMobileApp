@@ -201,7 +201,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#0A1428',
+    borderColor: '#10132C',
     shadowColor: colors.gold,
     shadowOpacity: 0.8,
     shadowRadius: 10,

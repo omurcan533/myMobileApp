@@ -7,6 +7,7 @@ import { PartyBreak } from './PartyBreak';
 import { Btn, Muted, Sheet, Text, Title } from './ui';
 import { colors, teamColor } from '../lib/theme';
 import type { Ctx } from '../lib/types';
+import { useRoomSafety } from '../lib/roomSafetyContext';
 
 export { PlayArea, usePlaySize } from './PlayLayout';
 
@@ -14,6 +15,7 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
   ctx: Ctx; left: number; label: string; instructions: string; onPause: () => void; onJoker?: () => void; busy?: boolean; hideLabel?:boolean; timerPending?:boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const openSafety = useRoomSafety();
   const mine = ctx.me.team_side ?? 'A';
   const other = mine === 'A' ? 'B' : 'A';
   const seconds = Math.max(0, Math.ceil(left));
@@ -48,11 +50,13 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
       {onJoker && <Btn title={translate("Joker Kullan")} tone="gold" disabled={busy || ctx.data.room.paused}
         onPress={() => { setOpen(false); onJoker(); }} />}
       <Btn title={translate("Oyuna Dön")} tone="ghost" onPress={() => setOpen(false)} />
+      {openSafety && <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost"
+        onPress={() => { setOpen(false); openSafety(); }} />}
     </Sheet>
   </>;
 }
 const styles = StyleSheet.create({
-  row: { minHeight: 44, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { minHeight: 52, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   scoreGroup: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   team: { fontSize: 13, fontWeight: '600' },
   separator: { color: colors.muted, fontSize: 13 },

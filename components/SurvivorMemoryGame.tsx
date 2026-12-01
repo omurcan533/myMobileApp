@@ -130,7 +130,7 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
     const rowReveal=flipped?.row===row?flipped:revealedRows[row];
     const wrongSelection=rowReveal?.outcome==='red'||rowReveal?.outcome==='white';
     const revealRow=!!rowReveal;
-    const color=visible?(preview.greens[row]===col?'#36C88A':preview.whiteRow===row&&preview.whiteCol===col?'#F4F6FA':'#E65869'):wrongSelection?(rowReveal?.selectedCol===col?(rowReveal.outcome==='white'?'#F4F6FA':'#E65869'):'#2D4262'):revealRow?(rowReveal?.greenCol===col?'#36C88A':rowReveal?.whiteCol===col?'#F4F6FA':'#E65869'):'#2D4262';
+    const color=visible?(preview.greens[row]===col?'#36C88A':preview.whiteRow===row&&preview.whiteCol===col?'#F4F6FA':'#E65869'):wrongSelection?(rowReveal?.selectedCol===col?(rowReveal.outcome==='white'?'#F4F6FA':'#E65869'):'#202744'):revealRow?(rowReveal?.greenCol===col?'#36C88A':rowReveal?.whiteCol===col?'#F4F6FA':'#E65869'):'#202744';
     const current=(own?.row??0)===row;
     const selected=pending?.row===row&&pending.col===col;
     return <Pressable key={row+'-'+col} testID={`survivor-tile-${row}-${col}`} accessibilityRole="button" accessibilityLabel={`${translate('Sıra')} ${row+1}, ${translate('kutu')} ${col+1}`} accessibilityState={{busy:selected}}
@@ -138,7 +138,7 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
       // RN Web uses delayPressIn (50ms by default); native uses unstable_pressDelay.
       {...(Platform.OS==='web'?{delayPressIn:0}:{unstable_pressDelay:0})}
       hitSlop={2} pressRetentionOffset={8} onPressIn={()=>void choose(row,col)}
-      style={[styles.tile,webTouchStyle,area.active&&{width:tileSize,height:tileSize}, {backgroundColor:selected?'#FFD166':color,borderColor:selected?'#FFFFFF':rowReveal?.selectedCol===col&&rowReveal.outcome==='green'?'#B9FF68':current&&!previewing?'#9BE7FF':'#4B6382',borderWidth:selected||rowReveal?.selectedCol===col&&rowReveal.outcome==='green'?3:2,opacity:1}]}>
+      style={[styles.tile,webTouchStyle,area.active&&{width:tileSize,height:tileSize}, {backgroundColor:selected?'#FFD166':color,borderColor:selected?'#FFFFFF':rowReveal?.selectedCol===col&&rowReveal.outcome==='green'?'#B9FF68':current&&!previewing?'#C4A0FF':'#69739F',borderWidth:selected||rowReveal?.selectedCol===col&&rowReveal.outcome==='green'?3:2,opacity:1}]}>
       {selected?<ActivityIndicator size="small" color="#15233B"/>:revealRow&&rowReveal?.selectedCol===col?<Text style={[styles.symbol,{color:rowReveal?.outcome==='white'?'#15233B':'#fff'}]}>{rowReveal?.outcome==='green'?'✓':'✕'}</Text>:null}
       {previewing&&preview?.whiteRow===row&&preview.whiteCol===col?<Text style={{color:'#102039',fontWeight:'bold'}}>★</Text>:null}
     </Pressable>
@@ -146,7 +146,7 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
   </View>
   <Text style={styles.notice} >{translate('Takımın:')} {Math.min(7,own?.row??0)}/7 · {translate('Rakip:')} {Math.min(7,opponent?.row??0)}/7</Text>
   {own?.finished_ms!=null && <Text style={styles.notice}>{translate('Süreniz:')} {(own.finished_ms/1000).toFixed(2)} {translate('sn')}</Text>}
-  <View style={styles.feedback}><Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.notice,{fontSize:12,color:busy?'#FFD166':flipped?.outcome==='red'?'#FF7A88':'#BCEEFF'}]}>{busy?translate('Dokunuşun alındı · Sonuç bekleniyor…'):feedback||' '}</Text></View>
+  <View style={styles.feedback}><Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.notice,{fontSize:12,color:busy?'#FFD166':flipped?.outcome==='red'?'#FF7A88':'#BDC3E1'}]}>{busy?translate('Dokunuşun alındı · Sonuç bekleniyor…'):feedback||' '}</Text></View>
   <Btn title={translate('Takım Sohbeti')} size="sm" tone="ghost" onPress={()=>setChatOpen(true)}/>
   <Sheet visible={chatOpen} onClose={closeChat}>
   <Title size={18}>{translate('Takım Sohbeti')}</Title>
@@ -162,13 +162,13 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
 }
 const styles=StyleSheet.create({
  feedback:{minHeight:32,justifyContent:'center'},
- notice:{color:'#BCEEFF',fontWeight:'700',textAlign:'center'},
+ notice:{color:'#BDC3E1',fontWeight:'700',textAlign:'center'},
  grid:{flexDirection:'row',flexWrap:'wrap',gap:6,alignSelf:'center',width:'100%',maxWidth:360,justifyContent:'center'},
  tile:{width:'18%',aspectRatio:1,borderRadius:9,borderWidth:2,alignItems:'center',justifyContent:'center'},
  symbol:{fontSize:20,color:'#fff',fontWeight:'800'},
  messages:{gap:6,maxHeight:160,overflow:'hidden'},
- message:{color:'#E5ECF8',fontSize:13},nickname:{color:'#74D9FF',fontWeight:'700'},
+ message:{color:'#E5ECF8',fontSize:13},nickname:{color:'#B8AEFF',fontWeight:'700'},
  compose:{flexDirection:'row',gap:8,alignItems:'center'},
- input:{flex:1,minHeight:42,borderWidth:1,borderColor:'#4B6382',borderRadius:9,paddingHorizontal:10,color:'#fff'}
+ input:{flex:1,minHeight:42,borderWidth:1,borderColor:'#69739F',borderRadius:9,paddingHorizontal:10,color:'#fff'}
 });
 const webTouchStyle:ViewStyle|undefined=Platform.OS==='web'?({touchAction:'manipulation',userSelect:'none',WebkitUserSelect:'none'} as unknown as ViewStyle):undefined;

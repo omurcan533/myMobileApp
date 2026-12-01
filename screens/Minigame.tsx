@@ -298,7 +298,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
            {!live&&<Card style={{gap:12}}>
             <Title size={21}>{translate("🔁 Rövanş süresi")}</Title>
             <Muted>{translate("Yeniden oynamak için yeni bir süre seçebilirsin.")}</Muted>
-            {me.is_host?<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{([30,60,90,120] as const).map(seconds=><Pressable key={seconds} onPress={()=>setTugDuration(seconds)} style={{padding:12,borderRadius:12,borderWidth:2,borderColor:tugDuration===seconds?'#7BF4C5':'#50627A',backgroundColor:tugDuration===seconds?'#166B59':'#25354B'}}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>{seconds}  {translate("sn")}</Text></Pressable>)}</View>
+            {me.is_host?<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{([30,60,90,120] as const).map(seconds=><Pressable key={seconds} onPress={()=>setTugDuration(seconds)} style={{padding:12,borderRadius:12,borderWidth:2,borderColor:tugDuration===seconds?'#A77BFF':'#69739F',backgroundColor:tugDuration===seconds?'#302071':'#202744'}}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>{seconds}  {translate("sn")}</Text></Pressable>)}</View>
             <Btn title={busy?translate("Başlatılıyor…"):format("🔁 Tekrar Oyna · {0} sn", tugDuration)} disabled={busy} onPress={async()=>{setBusy(true);try{await api.minigameTugReplay(mg.id,tugDuration);}catch(e){show((e as Error).message,'error');}finally{setBusy(false);}}}/></>:<Muted>{translate("Oda kurucusu yeni tur başlatabilir.")}</Muted>}
            </Card>}
           </View>

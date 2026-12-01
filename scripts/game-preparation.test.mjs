@@ -58,6 +58,7 @@ function mount({ host = true, paused = false, readyIds = ['alice'], loading = fa
     './ui': Object.fromEntries(['Btn', 'Muted', 'Sheet', 'Text', 'Title'].map(name => [name, name])),
     './GameInstructions': { GameInstructions: 'GameInstructions' },
     './GamePractice': { GamePractice: 'GamePractice' },
+    '../lib/roomSafetyContext': { useRoomSafety: () => null },
     './Scoreboard': { Scoreboard: 'Scoreboard' },
   };
   const exports = {};

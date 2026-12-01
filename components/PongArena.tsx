@@ -97,7 +97,7 @@ export const PongArena=memo(function PongArena({state,width,height,orientation='
  </View>;
 });
 const styles=StyleSheet.create({
- board:{alignSelf:'center',backgroundColor:'#07172C',borderWidth:2,borderColor:'#607793',borderRadius:14,overflow:'hidden'},
+ board:{alignSelf:'center',backgroundColor:'#090E21',borderWidth:2,borderColor:'#69739F',borderRadius:14,overflow:'hidden'},
  midline:{position:'absolute',borderStyle:'dashed',borderColor:alpha('#FFFFFF',0.28)},
  circle:{position:'absolute',width:50,height:50,borderWidth:1,borderColor:alpha('#FFFFFF',0.16),borderRadius:25},
  controlledEdge:{position:'absolute'},

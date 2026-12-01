@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRoomSafety } from '../lib/roomSafetyContext';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +25,7 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
   busy?: boolean; disabled?: boolean; onStart: () => Promise<void> | void; children?: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
+  const openSafety = useRoomSafety();
   const [startError, setStartError] = useState('');
   const ready = useGameReady(ctx.data.room.id, stageKey, ctx.me.id);
   const players = ctx.data.players.filter(player => player.team_side !== null && !player.is_bot);
@@ -72,6 +74,8 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
         onPress={() => { void ready.setReady(false); }}/>}
     </View>
     <Sheet visible={menu} onClose={() => setMenu(false)}>
+      {openSafety && <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost"
+        onPress={() => { setMenu(false); openSafety(); }} />}
       <Title size={22}>{translate("Oyun Menüsü")}</Title>
       <Scoreboard ctx={ctx} />
       {ctx.me.is_captain && <Btn title={ctx.data.room.paused ? translate("Devam Et") : translate("Mola")} onPress={() => {

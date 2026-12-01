@@ -97,7 +97,7 @@ function RoomView({ roomId, userId, catalog, onLeave, onEnter }: { roomId: strin
             (data.room.phase==='minigame'&&lastGame?.status==='done')}/>
       </View>}
   </View>;
-  const safe=(screen:React.ReactNode)=><View style={{flex:1}}><View style={{flex:1}}>{screen}{data.room.paused && <PauseOverlay ctx={ctx}/>}</View><RoomSafety ctx={ctx}/></View>;
+  const safe=(screen:React.ReactNode)=><RoomSafety ctx={ctx}><View style={{flex:1}}>{screen}{data.room.paused && <PauseOverlay ctx={ctx}/>}</View></RoomSafety>;
   switch (data.room.phase) {
     case 'lobby': return safe(<LobbyScreen ctx={ctx} />);
     case 'team_reveal':

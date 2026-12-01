@@ -1,4 +1,4 @@
-import { TeamScoreCards } from '../components/TeamScoreCards';
+import { OutcomeCard } from '../components/OutcomeCard';
 import { getLanguage, translate, useLanguage, format, languageLocale } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -70,7 +70,7 @@ function buildCeremonyAwards(
 
 /** Accessible, skippable client-side ceremony; each phone can watch at its own pace. */
 /** Responsive, skippable award stage with animated spotlights and confetti. */
-function AwardStage({awards,players,closing,onFinish}:{awards:CeremonyAward[];players:Ctx['data']['players'];closing:string;onFinish:()=>void}){
+function AwardStage({awards,players,closing,onFinish,onExit}:{awards:CeremonyAward[];players:Ctx['data']['players'];closing:string;onFinish:()=>void;onExit:()=>Promise<void>}){
  const [step,setStep]=useState(0);
  const [stageHeight,setStageHeight]=useState(400);
  const total=awards.length+2;
@@ -86,6 +86,7 @@ function AwardStage({awards,players,closing,onFinish}:{awards:CeremonyAward[];pl
   <View style={{flexDirection:'row',gap:12,alignItems:'center',paddingBottom:12}}>
    <Title size={22} style={{flex:1}}>{translate('Ödül töreni')}</Title>
    <Btn size="sm" tone="ghost" title={translate('Atla')} onPress={onFinish}/>
+   <RoomExitButton onExit={onExit}/>
   </View>
   <View style={{flexDirection:'row',gap:5}}>{Array.from({length:total},(_,i)=><View key={i} style={{flex:1,height:4,borderRadius:3,backgroundColor:i<=step?color:colors.border}}/>)}</View>
   <View style={{flex:1,minHeight:0,justifyContent:'center',gap:tight?7:12,alignItems:'center',paddingHorizontal:8}}
@@ -196,8 +197,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
 
   const ceremonyAwards=buildCeremonyAwards(data,matchStory,friendScores,ageScores);
   const champ=res.official_winner;
-  const champColor=champ?teamColor(champ):colors.muted;
-  if(ceremonyReady&&!ceremonyDismissed){return <AwardStage awards={ceremonyAwards} players={data.players} closing={shortMatchRecap(res,getLanguage()==='en')} onFinish={()=>setCeremonyDismissed(true)}/>;}
+  if(ceremonyReady&&!ceremonyDismissed){return <AwardStage awards={ceremonyAwards} players={data.players} closing={shortMatchRecap(res,getLanguage()==='en')} onFinish={()=>setCeremonyDismissed(true)} onExit={exitRoom}/>;}
 
   return <Screen>
     <View style={s.header}>
@@ -205,12 +205,9 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
       <RoomExitButton onExit={exitRoom}/>
     </View>
     <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-      <View style={[s.winner,{borderColor:champColor,backgroundColor:alpha(champColor,0.1)}]}>
-        <Text style={{fontSize:13,color:champColor,fontWeight:'600'}}>{translate('MAÇ SONUCU')}</Text>
-        <Title size={32} color={champColor}>{champ?format('{0} kazandı',teamName(champ)):translate('Berabere!')}</Title>
-        <Text style={s.body}>{champ?(champ===me.team_side?translate('Tebrikler, sizin takımınız kazandı.'):translate('Bu maç rakibin. Rövanşta yeniden deneyin.')):translate('İki takım da aynı puanı topladı.')}</Text>
-      </View>
-      <TeamScoreCards mySide={me.team_side} winner={champ} scores={{A:res.teams.A.score,B:res.teams.B.score}}/>
+      <OutcomeCard testID="match-outcome" mySide={me.team_side} winner={champ}
+        scores={{ A: res.teams.A.score, B: res.teams.B.score }} badge={translate('Maç tamamlandı')}
+        reason={champ ? (champ === me.team_side ? translate('Tebrikler, sizin takımınız kazandı.') : translate('Bu maç rakibin. Rövanşta yeniden deneyin.')) : translate('İki takım da aynı puanı topladı.')} />
       <View style={{gap:8,paddingVertical:8}}>
         <Text style={s.sectionTitle}>{translate('Maçın özeti')}</Text>
         <Text style={s.body}>{shortMatchRecap(res,getLanguage()==='en')}</Text>

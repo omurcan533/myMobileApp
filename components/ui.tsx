@@ -1,4 +1,6 @@
 import { translate } from '../lib/i18n';
+import { useRoomSafety } from '../lib/roomSafetyContext';
+import { ScreenBackdrop } from './ScreenBackdrop';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, GestureResponderEvent, Image, ImageSourcePropType, LayoutChangeEvent, KeyboardAvoidingView,
@@ -106,6 +108,7 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
       style={{ flex: 1, minHeight: 0, backgroundColor: colors.bg, overflow: 'hidden' }}
       onLayout={(e) => setOuterH(Math.round(e.nativeEvent.layout.height))}
     >
+      <ScreenBackdrop />
       <View
         style={[
           { paddingHorizontal: width<380?10:14, paddingTop: topPad, paddingBottom: bottomPad, minHeight:0 },
@@ -353,8 +356,8 @@ type Tone = 'primary' | 'success' | 'danger' | 'gold' | 'violet' | 'ghost' | 'cu
 type BtnSize = 'lg' | 'md' | 'sm';
 
 const TONES: Record<Exclude<Tone, 'ghost' | 'custom'>, { g: Grad; fg: string; glow: string }> = {
-  primary: { g: gradients.primary, fg: '#04122A', glow: colors.cyan },
-  success: { g: gradients.success, fg: '#05281A', glow: colors.mint },
+  primary: { g: gradients.primary, fg: colors.text, glow: colors.violet },
+  success: { g: gradients.success, fg: colors.text, glow: colors.violet },
   danger: { g: gradients.danger, fg: '#FFFFFF', glow: colors.red },
   gold: { g: gradients.gold, fg: '#3A2100', glow: colors.gold },
   violet: { g: gradients.violet, fg: '#FFFFFF', glow: colors.violet },
@@ -492,7 +495,7 @@ export function Card({
 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; accent?: string; gradient?: Grad }) {
   return (
     <View style={[s.card, accent && { borderColor: alpha(accent, 0.35) }, style]}>
-      {gradient && <LinearGradient colors={gradient} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      <LinearGradient colors={gradient ?? gradients.card} style={StyleSheet.absoluteFill} pointerEvents="none" />
       {children}
     </View>
   );
@@ -1036,7 +1039,7 @@ export function TabBar<K extends string>({ items, active, onChange }: { items: T
           ]}
         >
           <LinearGradient
-            colors={['rgba(0, 229, 255, 0.35)', 'rgba(168, 85, 247, 0.22)']}
+            colors={['rgba(104, 64, 216, 0.55)', 'rgba(64, 37, 141, 0.4)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -1164,6 +1167,8 @@ export function Sheet({ visible, onClose, children, centered }: {
 
 export function RoomExitButton({ onExit }: { onExit: () => Promise<void> }) {
   const [visible, setVisible] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openSafety = useRoomSafety();
   const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
 
@@ -1181,7 +1186,17 @@ export function RoomExitButton({ onExit }: { onExit: () => Promise<void> }) {
 
   return (
     <>
-      <IconBtn icon="exit-outline" size={38} color={colors.red} onPress={() => setVisible(true)} />
+      <IconBtn icon={openSafety ? 'ellipsis-horizontal' : 'exit-outline'} size={44}
+        accessibilityLabel={translate(openSafety ? 'Oyun Menüsü' : 'Odadan Ayrıl')}
+        color={openSafety ? colors.text : colors.red} onPress={() => openSafety ? setMenuOpen(true) : setVisible(true)} />
+      <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+        <Title size={22}>{translate('Oyun Menüsü')}</Title>
+        <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost"
+          onPress={() => { setMenuOpen(false); openSafety?.(); }} />
+        <Btn title={translate('Odadan Ayrıl')} icon="exit-outline" tone="danger"
+          onPress={() => { setMenuOpen(false); setVisible(true); }} />
+        <Btn title={translate('Oyuna Dön')} tone="ghost" onPress={() => setMenuOpen(false)} />
+      </Sheet>
       <Sheet visible={visible} centered onClose={() => setVisible(false)}>
         <View style={{ gap: 14 }}>
           <Title size={22}>{translate("Oyundan ayrıl?")}</Title>
@@ -1263,7 +1278,7 @@ const s = StyleSheet.create({
   iconBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   iconBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
-  card: { backgroundColor: colors.glass, borderRadius: radius.lg, padding: 18, borderWidth: 1, overflow: 'hidden' },
+  card: { backgroundColor: colors.glass, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
 
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.full, borderWidth: 1, alignSelf: 'flex-start' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: radius.full, borderWidth: 1, paddingLeft: 5, alignSelf: 'flex-start' },
@@ -1290,12 +1305,12 @@ const s = StyleSheet.create({
     borderRadius: 36,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.38)',
+    borderColor: colors.border,
     shadowColor: colors.cyan,
-    shadowOpacity: 0.38,
-    shadowRadius: 24,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 16,
+    elevation: 4,
   },
   tabIndicator: {
     position: 'absolute',
@@ -1305,10 +1320,10 @@ const s = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.75)',
+    borderColor: alpha(colors.violet, 0.7),
     shadowColor: colors.cyan,
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
     elevation: 6,
   },
   indicatorSheen: {
@@ -1354,7 +1369,7 @@ const s = StyleSheet.create({
     shadowColor: colors.cyan, shadowOpacity: 0.25, shadowRadius: 30, elevation: 16,
   },
   sheet: {
-    backgroundColor: '#0A1428', borderTopLeftRadius: 34, borderTopRightRadius: 34, borderWidth: 1, borderBottomWidth: 0,
+    backgroundColor: '#10132C', borderTopLeftRadius: 34, borderTopRightRadius: 34, borderWidth: 1, borderBottomWidth: 0,
     borderColor: colors.borderLight, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 38, gap: 14,
   },
   handleArea:{height:36,alignSelf:'stretch',alignItems:'center',justifyContent:'center',marginTop:-8},

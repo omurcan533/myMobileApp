@@ -1,4 +1,5 @@
 import { translate, useLanguage, format } from '../lib/i18n';
+import { useRoomSafety } from '../lib/roomSafetyContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -93,6 +94,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const [gamesExpanded, setGamesExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const openSafety = useRoomSafety();
   const [managePlayers, setManagePlayers] = useState(false);
   const canEditGames = room.mode === 'custom' && me.is_host && (!gamesLocked || editingGames) && !savingGames && !busy;
 
@@ -226,7 +228,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   const codeCard = (
     <Reveal>
       <View style={s.codeCard}>
-        <LinearGradient colors={['#12305C', '#0A1830', '#1B1040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['#28204F', '#10132C', '#21194F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <Eyebrow live color={colors.mint} dot={colors.mint}>{translate("Bekleme odası")}</Eyebrow>
         <Text style={s.codeLabel}>{translate("KATILIM KODU")}</Text>
         <Pulse amount={1.025}>
@@ -393,6 +395,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
           <Text style={s.normalViewLabel}>{translate("Normal görünüme geç")}</Text>
         </Pressable>
       )}
+      {!simple && <View style={s.welcomeHeader}><Text style={s.welcomeEyebrow}>{translate('Bekleme odası')}</Text><IconBtn icon="ellipsis-horizontal" accessibilityLabel={translate('Oda menüsü')} onPress={()=>setMenuOpen(true)} /></View>}
       <ScrollView ref={scrollRef} style={{flex:1,minHeight:0}} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         {simple ? <>
           <View style={s.welcomeHeader}>
@@ -487,6 +490,7 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
         ) : (
           <>
             <Title size={23}>{translate("Oda menüsü")}</Title>
+            {openSafety && <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost" onPress={()=>{setMenuOpen(false);openSafety();}} />}
             {me.is_host&&<Btn title={translate("Oyuncuları yönet")} tone="ghost" icon="people-outline" onPress={()=>setManagePlayers(value=>!value)} />}
             {managePlayers&&playersPanel}
             <Btn title={simple?translate("Detaylı görünüme geç"):translate("Normal görünüme geç")} tone="ghost"

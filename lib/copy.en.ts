@@ -1,5 +1,6 @@
 // English counterparts for authored UI copy. Never apply this dictionary to player-entered text.
 export const ENGLISH_COPY: Record<string, string> = {
+  "Güvenlik · Bildir / Engelle": "Safety · Report / Block",
   "Toplam puan": "Total score",
   "Bu tur: {0}": "This round: {0}",
   "+0 puan": "+0 points",
