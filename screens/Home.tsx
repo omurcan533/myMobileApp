@@ -251,7 +251,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
 
   const createPanel = (
     <View style={{gap:14}}>
-      <Card accent={simple ? undefined : colors.mint} style={{gap:14}}>
+      <Card accent={simple ? undefined : colors.mint} gradient={simple ? ['transparent', 'transparent'] : undefined} style={[{gap:14}, simple && s.createModePanel]}>
         {!simple && <View style={s.cardHead}>
           <View style={[s.cardIcon, simple && s.compactCardIcon, { backgroundColor: alpha(colors.mint, 0.14), borderColor: alpha(colors.mint, 0.4) }]}>
             <Ionicons name="add-circle" size={22} color={colors.mint} />
@@ -264,11 +264,13 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
         {simple ? (
           <View style={s.modeGrid}>
             {modeOptions.map(([key, icon, label, description], index) => (
-              <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${description}`} aria-selected={mode === key}
+              <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${description}`} accessibilityState={{selected:mode === key}} aria-selected={mode === key}
                 onPress={() => { soundFx.click(); setMode(key); setModeIndex(index); }}
                 style={[s.compactMode, mode === key && s.compactModeSelected]}>
-                <Ionicons name={icon} size={16} color={mode === key ? colors.mint : colors.muted} />
+                {mode === key && <LinearGradient colors={['#6840D8', '#352269']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+                <Ionicons name={icon} size={27} color={mode === key ? '#E3D6FF' : '#B9ADE8'} />
                 <Text style={s.compactModeLabel}>{label}</Text>
+                {mode === key && <Ionicons name="checkmark-circle" size={19} color={colors.text} style={s.compactModeCheck} />}
               </Pressable>
             ))}
           </View>
@@ -377,8 +379,8 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
           ))}
         </View>
         </>}
-        {simple&&<Muted>{modeOptions[modeIndex][3]}</Muted>}
-        <Btn size={simple ? "md" : "lg"} title={t('roomCreate')} tone="success" icon="rocket" loading={busy === 'create'} onPress={() => run('create')} />
+        {simple&&<View style={s.modeSummary}><Ionicons name={mode === 'custom' ? 'options-outline' : 'time-outline'} size={23} color="#B9ADE8" /><Text style={s.modeSummaryText}>{modeOptions[modeIndex][3]}</Text></View>}
+        <Btn size="lg" style={simple ? {marginTop:8} : undefined} title={t('roomCreate')} tone="success" loading={busy === 'create'} onPress={() => run('create')} />
       </Card>
     </View>
   );
@@ -743,10 +745,14 @@ const s = StyleSheet.create({
   dockPanel: { backgroundColor: '#152137', borderColor: '#435371', padding: 12, borderRadius: 21 },
   compactCardHead: { gap: 8, alignItems: 'flex-start' },
   compactCardIcon: { width: 32, height: 32, borderRadius: 16 },
-  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 },
-  compactMode: { width: '48%', minHeight: 46, paddingHorizontal: 3, paddingVertical: 5, gap: 3, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#3B4A65', backgroundColor: '#132038' },
-  compactModeSelected: { borderColor: '#A2EFD4', backgroundColor: '#23364A' },
-  compactModeLabel: { fontSize: 11, textAlign: 'center', color: colors.textSoft },
+  createModePanel: {padding:0,borderWidth:0,backgroundColor:'transparent',gap:18},
+  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  compactMode: { width: '48%', minHeight: 92, paddingHorizontal: 12, paddingVertical: 20, gap: 10, flexDirection:'row', alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: '#3D3B61', backgroundColor: '#15172E',overflow:'hidden' },
+  compactModeSelected: { borderColor: '#A279FA', backgroundColor: '#352269' },
+  compactModeLabel: { flexShrink:1,fontSize: 16, textAlign: 'center', fontWeight:'700',color: colors.text },
+  compactModeCheck: {position:'absolute',top:7,right:7},
+  modeSummary: {flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:16,paddingVertical:14,borderRadius:14,borderWidth:1,borderColor:'#343354',backgroundColor:'#20213D'},
+  modeSummaryText: {flex:1,fontSize:15,lineHeight:22,fontWeight:'600',color:'#C3B9E8'},
   compactCodeInput: { fontSize: 19, letterSpacing: 3 },
   publicRoomHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   compactPublicRoomHeader: { flexDirection: 'column', alignItems: 'flex-start', gap: 6 },
