@@ -33,6 +33,13 @@ const getGameStyles = () => [
 ] as const;
 const DEFAULT_GAMES = getGameStyles().map((game) => game.id);
 
+function RoomMenuRow({label,icon,onPress,disabled=false,danger=false,divider=false,expanded}:{label:string;icon:React.ComponentProps<typeof Ionicons>['name'];onPress:()=>void;disabled?:boolean;danger?:boolean;divider?:boolean;expanded?:boolean}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled,expanded}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.roomMenuRow,divider&&s.roomMenuDivider,(pressed||disabled)&&{opacity:disabled?0.4:0.65}]}>
+  <Ionicons name={icon} size={23} color={danger?'#E78396':colors.textSoft}/>
+  <Text style={[s.roomMenuLabel,danger&&{color:'#E78396'}]}>{label}</Text>
+ </Pressable>;
+}
+
 
 export function LobbyScreen({ ctx }: { ctx: Ctx }) {
   useLanguage();
@@ -492,13 +499,20 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
           </View>
         ) : (
           <>
-            <Title size={23}>{translate("Oda menüsü")}</Title>
-            {openSafety && <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost" onPress={()=>{setMenuOpen(false);openSafety();}} />}
-            {me.is_host&&<Btn title={translate("Oyuncuları yönet")} tone="ghost" icon="people-outline" onPress={()=>setManagePlayers(value=>!value)} />}
+            <Title size={23} style={{textAlign:'center',paddingBottom:8}}>{translate("Oda menüsü")}</Title>
+            <View style={s.roomMenuGroup} testID="room-menu-options">
+              {openSafety&&<RoomMenuRow label={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" onPress={()=>{setMenuOpen(false);openSafety();}}/>}
+              {me.is_host&&<RoomMenuRow label={translate('Oyuncuları yönet')} icon="people-outline" divider={!!openSafety} expanded={managePlayers} onPress={()=>setManagePlayers(value=>!value)}/>}
+              <RoomMenuRow label={simple?translate('Detaylı görünüme geç'):translate('Normal görünüme geç')} icon="layers-outline" divider={!!openSafety||me.is_host} disabled={savingAppearance} onPress={()=>{setMenuOpen(false);void changeAppearance();}}/>
+            </View>
             {managePlayers&&playersPanel}
-            <Btn title={simple?translate("Detaylı görünüme geç"):translate("Normal görünüme geç")} tone="ghost"
-              disabled={savingAppearance} onPress={()=>{setMenuOpen(false);void changeAppearance();}} />
-            <View style={s.lobbyExitActions} testID="lobby-exit-actions">{exitActions}</View>
+            <View style={[s.roomMenuGroup,{marginTop:8}]} testID="lobby-exit-actions">
+              {me.is_host&&<>
+                <RoomMenuRow label={translate('Odayı Kapat')} icon="close-circle-outline" danger disabled={busy} onPress={()=>setCloseConfirm(true)}/>
+                <Muted style={s.roomMenuHint}>{translate('Tek kişilik bekleme odaları 10 dakika sonra otomatik kapanır.')}</Muted>
+              </>}
+              <RoomMenuRow label={translate('Odadan Ayrıl')} icon="exit-outline" divider={me.is_host} onPress={leave}/>
+            </View>
           </>
         )}
       </Sheet>
@@ -508,6 +522,11 @@ export function LobbyScreen({ ctx }: { ctx: Ctx }) {
 }
 
 const s = StyleSheet.create({
+  roomMenuGroup:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',paddingHorizontal:16,overflow:'hidden'},
+  roomMenuRow:{minHeight:58,flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
+  roomMenuDivider:{borderTopWidth:1,borderTopColor:'#34364D'},
+  roomMenuLabel:{flex:1,minWidth:0,fontSize:15,lineHeight:22,color:colors.text},
+  roomMenuHint:{paddingLeft:37,paddingBottom:16,fontSize:12,lineHeight:18},
   gameSelectionHeading:{flexDirection:'row',alignItems:'center',gap:12,flexWrap:'wrap'},
   gameSelectionCount:{fontSize:12,fontVariant:['tabular-nums']},
   selectionActions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10},
