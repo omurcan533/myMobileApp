@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   teamName: { color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   teamRole: { color: '#BDCAE5', fontSize: 10, textAlign: 'center' },
   winnerRole: { color: '#E6DEFF' },
-  scoreGroup: { flexShrink: 1, minWidth: 24, maxWidth: '48%', alignItems: 'center', justifyContent: 'center' },
+  scoreGroup: { marginHorizontal: 6, flexShrink: 1, minWidth: 24, maxWidth: '48%', alignItems: 'center', justifyContent: 'center' },
   score: { color: '#ECF0FF', fontSize: 36, lineHeight: 44, fontVariant: ['tabular-nums'], textAlign: 'center' },
   winnerScore: { color: '#FFFFFF' },
   separator: { alignSelf: 'center', color: '#A39ACF', fontSize: 18, fontWeight: '800' },
