@@ -20,7 +20,7 @@ type State = PongFrameState & {
  modeVotes?:Record<string,string>;
  savesA?:number; savesB?:number; goalsByPlayer?:Record<string,number>;
 };
-type Props = {ctx:Ctx;mg:Minigame;live:boolean;setupOnly?:boolean;startRequested?:boolean;onControlHoldChange?:(holding:boolean)=>void;onTimingChange?:(timing:PongTiming)=>void};
+type Props = {ctx:Ctx;mg:Minigame;live:boolean;setupOnly?:boolean;startRequested?:boolean;onControlHoldChange?:(holding:boolean)=>void;onTimingChange?:(timing:PongTiming)=>void;onClockSync?:(offset:number)=>void};
 const emojiList=['👏','🔥','😂','😱','❤️'];
 const dirs=[-1,1];
 const pongServerUrl=process.env.EXPO_PUBLIC_PONG_SERVER_URL?.trim();
@@ -29,7 +29,7 @@ export const PongDuel=memo(function PongDuel(props:Props){
  return <PongMatch key={props.mg.id} {...props}/>;
 });
 
-function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHoldChange,onTimingChange}:Props){
+function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHoldChange,onTimingChange,onClockSync}:Props){
  useLanguage();
  const en=getLanguage()==='en';
  const loc=useCallback((tr:string,english:string)=>en?english:tr,[en]);
@@ -47,6 +47,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  const [socketTiming,setSocketTiming]=useState<PongTiming|null>(null);
  const timingRef=useRef<PongTiming|null>(null);
  const timingCallback=useRef(onTimingChange);
+ const clockCallback=useRef(onClockSync);
+ useEffect(()=>{clockCallback.current=onClockSync;},[onClockSync]);
  const bootstrapPendingRef=useRef(mg.pong_bootstrap_pending);
  useEffect(()=>{timingCallback.current=onTimingChange;bootstrapPendingRef.current=mg.pong_bootstrap_pending;},[onTimingChange,mg.pong_bootstrap_pending]);
  const waitingForServer=dedicated&&!socketTiming&&(mg.pong_bootstrap_pending===true||!mg.starts_at);
@@ -190,7 +192,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
   let retry:ReturnType<typeof setTimeout>|undefined;
   let authDeadline:ReturnType<typeof setTimeout>|undefined;
   let joinDeadline:ReturnType<typeof setTimeout>|undefined;
-  let lastMessage=performance.now();
+  let lastMessage=performance.now(),lastFrame=lastMessage;
   let slowTimeout:ReturnType<typeof setTimeout>|undefined;
   const showSlowConnection=()=>{if(!slowTimeout)slowTimeout=setTimeout(()=>setConnectionSlow(true),10000);};
   const connected=()=>{clearTimeout(slowTimeout);slowTimeout=undefined;setConnectionSlow(false);};
@@ -221,7 +223,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
     socket=connection;
     let firstFrame=true,measuredClock=false;
     const clockSamples:{rtt:number;offset:number}[]=[];
-    lastMessage=performance.now();
+    lastMessage=performance.now();lastFrame=lastMessage;
     joinDeadline=setTimeout(()=>reconnect(connection),12000);
     connection.onopen=()=>{
      if(!closed&&socket===connection)connection.send(JSON.stringify({type:'join',match:mg.id,token:session.access_token}));
@@ -242,6 +244,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
        // First-frame timing is a conservative fallback if a ping reply is lost.
        pongClockOffset.current=message.serverTime-receivedAt;
        setClock(pongNow());setSocketClockReady(true);
+       clockCallback.current?.(pongClockOffset.current);
        connected();
       }
      };
@@ -257,6 +260,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
        const current=pongClockOffset.current;
        pongClockOffset.current=!measuredClock||current===null?best.offset:current+(best.offset-current)*0.2;
        measuredClock=true;
+       clockCallback.current?.(pongClockOffset.current);
        setClock(pongNow());
        setSocketClockReady(true);
        if(!bootstrapPendingRef.current||timingRef.current)connected();
@@ -268,7 +272,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
      }
      const frame=message?.state;
      if((message?.type!=='frame'&&message?.type!=='finished')||!frame||!Number.isFinite(frame.x))return;
-     lastMessage=receivedAt;acceptTiming();
+     lastMessage=receivedAt;lastFrame=receivedAt;acceptTiming();
      retries=0;
      if(firstFrame){
       firstFrame=false;
@@ -281,7 +285,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
       setState(frame);
       connection.send(JSON.stringify({type:'ping',id:performance.now()}));
      } else {
-      setState(previous=>Date.parse(frame.tick??'')<Date.parse(previous?.tick??'')?previous:frame);
+      setState(previous=>message.type!=='finished'&&Date.parse(frame.tick??'')<Date.parse(previous?.tick??'')?previous:frame);
      }
      if(message.type==='finished'){
       finished=true;
@@ -301,7 +305,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
   void connect();
   const watchdog=setInterval(()=>{
    if(!socket||finished)return;
-   if(socketRef.current===socket&&performance.now()-lastMessage>5000){reconnect(socket);return;}
+   if(socketRef.current===socket&&(performance.now()-lastMessage>5000||performance.now()-lastFrame>5000)){reconnect(socket);return;}
    if(socketRef.current===socket&&socket.readyState===1){
     socket.send(JSON.stringify({type:'ping',id:performance.now()}));
    }

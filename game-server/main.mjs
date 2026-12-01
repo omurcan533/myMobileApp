@@ -80,6 +80,8 @@ export function createGameServer(gateway) {
       time = next;
     }
     match.lastStep = limit;
+    // Mark the exact simulated boundary, even after a restart at the deadline.
+    match.state.tick = new Date(limit).toISOString();
   }
   function releaseClient(match, socket) {
     const now = matchNow(match);

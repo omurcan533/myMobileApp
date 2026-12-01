@@ -342,3 +342,35 @@ test('goal notices stay outside the court and clear before the next serve, inclu
  }finally{h.close();}
  assert.equal(h.timers.size,0);
 });
+
+test('ping replies cannot hide missing game frames and reconnect disables held controls',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});
+ try{
+  h.render();await flush();const socket=h.sockets[0];socket.open();
+  socket.message(readyPacket({startsAt:new Date(1000).toISOString()}));h.render();h.render();
+  nodes(h.render(),'Pressable').find(n=>n.props.onPressIn).props.onPressIn();h.render();
+  h.setMonotonicClock(26001);
+  socket.message({type:'pong',id:26001,serverTime:26001});
+  h.fire(1000);h.render();h.render();
+  assert.equal(nodes(h.render(),'PongArena')[0].props.playing,false);
+  assert.ok(![...h.timers.values()].some(t=>t.ms===1200));
+  h.fire(350);await flush();assert.equal(h.sockets.length,2);
+ }finally{h.close();}
+ assert.equal(h.timers.size,0);
+});
+
+test('parent receives the same clock offset as the court and final scores override newer speculative frames',async()=>{
+ const h=mount({live:true,endpoint:'wss://game.example/pong'});const offsets=[];
+ h.props.onClockSync=offset=>offsets.push(offset);
+ try{
+  h.render();await flush();const socket=h.sockets[0];socket.open();
+  socket.message(readyPacket({serverTime:80000,startsAt:new Date(1000).toISOString()}));h.render();
+  assert.equal(20000+offsets.at(-1),nodes(h.render(),'PongArena')[0].props.now());
+  socket.message({type:'pong',id:19960,serverTime:80000});h.render();
+  assert.equal(20000+offsets.at(-1),nodes(h.render(),'PongArena')[0].props.now());
+  socket.message({type:'frame',state:frame(81000,{scoreA:2})});h.render();
+  socket.message({type:'finished',state:frame(80900,{scoreA:1})});
+  const arena=nodes(h.render(),'PongArena')[0];
+  assert.equal(arena.props.state.scoreA,1);assert.equal(arena.props.playing,false);
+ }finally{h.close();}
+});

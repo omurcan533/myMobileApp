@@ -24,6 +24,7 @@ test('the Pong server lease fences other engines and finalizes points and prizes
     await db.exec(read('../supabase/migrations/20261029142330_revert_pong_goal_serve_speed.sql'));
     await db.exec(read('../supabase/migrations/20261117013709_dedicated_pong_server.sql'));
     await db.exec(read('../supabase/migrations/20261128231212_pong_ready_before_match_clock.sql'));
+  await db.exec(read('../supabase/migrations/20261201200000_pong_final_snapshot.sql'));
     const row = async (sql, params) => (await db.query(sql, params)).rows[0];
     const { user_id, owner, rival } = await row('select gen_random_uuid() user_id, gen_random_uuid() owner, gen_random_uuid() rival');
     const { id: room } = await row(`
@@ -97,6 +98,7 @@ async function bootstrapFixture() {
   await db.exec(read('../supabase/migrations/20261117013709_dedicated_pong_server.sql'));
   await db.exec(read('../supabase/migrations/20261128173118_synchronized_game_readiness.sql'));
   await db.exec(read('../supabase/migrations/20261128231212_pong_ready_before_match_clock.sql'));
+  await db.exec(read('../supabase/migrations/20261201200000_pong_final_snapshot.sql'));
   const row=async(sql,args=[])=>(await db.query(sql,args)).rows[0];
   const {host,guest,room,match,owner,rival}=await row('select gen_random_uuid() host,gen_random_uuid() guest,gen_random_uuid() room,gen_random_uuid() match,gen_random_uuid() owner,gen_random_uuid() rival');
   await db.query('insert into auth.users values($1),($2)',[host,guest]);
@@ -165,4 +167,23 @@ test('pausing during connection defers the start; legacy database Pong still sta
     const legacy=await f.snapshot();assert.equal(legacy.pong_bootstrap_pending,false);
     assert.equal(legacy.phase_ends_at-legacy.starts_at,300_000);
   }finally{await db.close();}
+});
+
+test('a delayed checkpoint cannot discard a last-second goal or finalize a lease claim',async()=>{
+ const f=await bootstrapFixture();const {db}=f;
+ try{
+  await f.ready(f.guest);await f.ready(f.host);await f.request();await f.sync();
+  await db.query("insert into room_teams(room_id,side) values($1,'A'),($1,'B')",[f.room]);
+  const end=Date.now()-1000;
+  await db.query("update rooms set phase_ends_at=$2::timestamptz+interval '0.000456 seconds' where id=$1",[f.room,new Date(end).toISOString()]);
+  assert.equal((await f.sync()).status,'live','reclaim must not settle a stale stored state');
+  const stale=await f.sync(f.owner,{scoreA:0,scoreB:0,tick:new Date(end-100).toISOString()});
+  assert.equal(stale.status,'live','an in-flight pre-deadline checkpoint cannot finish');
+  const final=await f.sync(f.owner,{scoreA:1,scoreB:0,tick:new Date(end).toISOString()});
+  assert.equal(final.status,'done');
+  assert.equal(final.state.scoreA,1);
+  assert.equal((await f.row("select score from room_teams where room_id=$1 and side='A'",[f.room])).score,2);
+  await f.sync(f.owner,{scoreA:1,scoreB:0,tick:new Date(end).toISOString()});
+  assert.equal((await f.row("select score from room_teams where room_id=$1 and side='A'",[f.room])).score,2);
+ }finally{await db.close();}
 });

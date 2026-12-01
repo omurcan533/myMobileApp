@@ -51,6 +51,8 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const [showDetails,setShowDetails]=useState(false);
   const [friendQuizOpen,setFriendQuizOpen]=useState(false);
   const [pongHolding, setPongHolding] = useState(false);
+  const [pongClockOffset,setPongClockOffset]=useState<number|null>(null);
+  const pongNow=useNow(1000,pongClockOffset);
   const [pongTiming,setPongTiming]=useState<PongTiming|null>(null);
   const [pongStartRequested,setPongStartRequested]=useState(false);
   const [lineDrawing, setLineDrawing] = useState(false);
@@ -100,7 +102,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const phaseEndsAt=pongDeadline??data.room.phase_ends_at;
   const left = data.room.paused && data.room.paused_at && phaseEndsAt
     ? Math.max(0, (Date.parse(phaseEndsAt) - Date.parse(data.room.paused_at)) / 1000)
-    : secondsLeft(phaseEndsAt, now);
+    : secondsLeft(phaseEndsAt, mg.kind==='pong'&&pongClockOffset!==null?pongNow:now);
   const continueAt = mg.resolved_at ? Date.parse(mg.resolved_at) + 6000 : 0;
   const continueReady = !live && !!mg.resolved_at && now >= continueAt;
   const continueWait = Math.max(0, Math.ceil((continueAt - now) / 1000));
@@ -300,7 +302,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
           </View>
         ) : mg.kind === 'pong' ? (
           <View>
-            <PongDuel ctx={ctx} mg={mg} live={live} startRequested={pongStartRequested} onControlHoldChange={setPongHolding} onTimingChange={setPongTiming} />
+            <PongDuel ctx={ctx} mg={mg} live={live} startRequested={pongStartRequested} onControlHoldChange={setPongHolding} onTimingChange={setPongTiming} onClockSync={setPongClockOffset} />
           </View>
         ) : mg.kind === 'survivor_memory' ? (
           <SurvivorMemoryGame key={mg.id} id={mg.id} startsAt={mg.starts_at} live={live} paused={data.room.paused} isCaptain={me.is_captain} side={me.team_side} state={mg.survivor_state as any} onError={message=>show(message,'error')} />
