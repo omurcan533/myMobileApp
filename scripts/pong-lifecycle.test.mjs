@@ -41,6 +41,7 @@ function mount({live=false,startsAt=new Date(1000).toISOString(),endpoint,getSes
   from:()=>({select:()=>({eq:()=>({single:()=>new Promise(()=>{})})})}),
  };
  const modules={
+  '@expo/vector-icons':{Ionicons:'Ionicons'},
   '../hooks/usePongControls':{usePongControls:()=>({controls:{layout:'row',swapped:false},loaded:true,error:false,change(){}})},
   '../lib/pongPresentation':{pongDirections},
   '../lib/pongConnection':pongConnection,

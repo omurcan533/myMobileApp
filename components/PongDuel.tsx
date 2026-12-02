@@ -1,6 +1,7 @@
 import { getLanguage, useLanguage, translate } from '../lib/i18n';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { PongArena, PongFrameState } from './PongArena';
 import { serverNow } from '../lib/serverTime';
@@ -464,22 +465,33 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
     <Muted>{loc('Senin seçimin:','Your choice:')} {state?.modeVotes?.[me.id]==='solo'?loc('1 kişi','1 player'):state?.modeVotes?.[me.id]==='duo'?loc('2 kişi','2 players'):loc('Henüz yok','Not chosen yet')}</Muted>
    </View>;
  if(setupOnly)return <View style={{gap:18}}>
-  <View style={{gap:10}}>
-   <Title size={18}>{loc('Oyun yönü','Board direction')}</Title>
+  <View style={styles.setupCard} testID="pong-direction-card">
+   <View style={styles.setupHeading}>
+    <Ionicons name="sync-outline" size={27} color={colors.textSoft}/>
+    <View style={{flex:1,minWidth:0,gap:7}}>
+     <Title size={18}>{loc('Oyun yönü','Board direction')}</Title>
+     {!me.is_host&&<Muted>{rotated?loc('Çubuklar üstte / altta','Paddles at the top / bottom'):loc('Çubuklar solda / sağda','Paddles on the left / right')}</Muted>}
+     <Muted style={styles.setupNote}>{loc('Kurucu yönü değiştirdiğinde herkes yeniden hazır olur.','Everyone must ready again if the host changes the board direction.')}</Muted>
+    </View>
+   </View>
    {me.is_host?<View style={{gap:8}}>{(['classic','rotated'] as const).map(value=><Btn key={value}
     title={value==='classic'?loc('Çubuklar solda / sağda','Paddles on the left / right'):loc('Çubuklar üstte / altta','Paddles at the top / bottom')}
     tone={orientation===value?'success':'ghost'} disabled={choiceBusy} onPress={async()=>{
       setChoiceBusy(true);setControlError(null);
       try{await api.setPongOrientation(mg.id,value);}catch(e){setControlError((e as Error).message);}finally{setChoiceBusy(false);}
-    }}/>)}</View>:<Muted>{rotated?loc('Çubuklar üstte / altta','Paddles at the top / bottom'):loc('Çubuklar solda / sağda','Paddles on the left / right')}</Muted>}
-   <Muted>{loc('Kurucu yönü değiştirdiğinde herkes yeniden hazır olur.','Everyone must ready again if the host changes the board direction.')}</Muted>
+    }}/>)}</View>:null}
   </View>
-  <View style={{gap:10}}>
+  <View style={styles.setupCard} testID="pong-controls-card">
    <Title size={18}>{loc('Senin düğme düzenin','Your button layout')}</Title>
-   <View style={{flexDirection:'row',gap:8}}>{(['row','column'] as const).map(layout=><Btn key={layout} style={{flex:1}} size="sm" disabled={!controlsLoaded}
-    title={layout==='row'?loc('Yan yana','Side by side'):loc('Alt alta','Stacked')} tone={controls.layout===layout?'success':'ghost'} onPress={()=>changeControls({...controls,layout})}/>)}</View>
-   <View style={{flexDirection:controls.layout,gap:8}}>{pongDirections([-1,1],controls).map(direction=><View key={direction} style={{flex:controls.layout==='row'?1:undefined,alignItems:'center',padding:10,borderWidth:1,borderRadius:12,borderColor:colors.border}}><Text>{rotated?(direction===-1?'◀':'▶'):(direction===-1?'▲':'▼')}</Text></View>)}</View>
-   <Btn title={loc('Yerlerini değiştir','Swap positions')} size="sm" tone="ghost" disabled={!controlsLoaded} onPress={()=>changeControls({...controls,swapped:!controls.swapped})}/>
+   <View style={styles.setupSegments}>{(['row','column'] as const).map(layout=><Pressable key={layout} accessibilityRole="button" accessibilityState={{selected:controls.layout===layout,disabled:!controlsLoaded}} aria-selected={controls.layout===layout} disabled={!controlsLoaded} style={({pressed})=>[styles.setupSegment,controls.layout===layout&&styles.setupSegmentActive,(pressed||!controlsLoaded)&&{opacity:0.6}]} onPress={()=>changeControls({...controls,layout})}>
+    <Text style={styles.setupSegmentText}>{layout==='row'?loc('Yan yana','Side by side'):loc('Alt alta','Stacked')}</Text>
+   </Pressable>)}</View>
+   <View style={styles.setupControlsRow}>
+    <View style={{flexDirection:controls.layout,gap:8}} testID="pong-control-preview">{pongDirections([-1,1],controls).map(direction=><View key={direction} style={styles.setupKey}><Text style={{fontSize:22,color:colors.text}}>{rotated?(direction===-1?'◀':'▶'):(direction===-1?'▲':'▼')}</Text></View>)}</View>
+    <Pressable accessibilityRole="button" accessibilityLabel={loc('Yerlerini değiştir','Swap positions')} disabled={!controlsLoaded} onPress={()=>changeControls({...controls,swapped:!controls.swapped})} style={({pressed})=>[styles.setupSwap,(pressed||!controlsLoaded)&&{opacity:0.6}]}>
+     <Ionicons name="swap-horizontal-outline" size={22} color={colors.textSoft}/><Text style={styles.setupSwapText}>{loc('Yerlerini değiştir','Swap positions')}</Text>
+    </Pressable>
+   </View>
    {preferencesError&&<Muted>{loc('Düğme düzeni bu cihazda kaydedilemedi.','The button layout could not be saved on this device.')}</Muted>}
   </View>
   {modeChooser}{controlError&&<Muted style={styles.error}>{controlError}</Muted>}
@@ -581,6 +593,17 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  </View>;
 }
 const styles=StyleSheet.create({
+ setupCard:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',padding:16,gap:16},
+ setupHeading:{flexDirection:'row',alignItems:'center',gap:14},
+ setupNote:{fontSize:12,lineHeight:18},
+ setupSegments:{flexDirection:'row',borderRadius:12,borderWidth:1,borderColor:'#44425E',overflow:'hidden'},
+ setupSegment:{flex:1,minHeight:44,paddingHorizontal:8,paddingVertical:10,justifyContent:'center',alignItems:'center'},
+ setupSegmentActive:{backgroundColor:'#6840D8',borderRadius:11},
+ setupSegmentText:{fontSize:14,lineHeight:20,color:colors.text,textAlign:'center'},
+ setupControlsRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
+ setupKey:{width:48,height:48,borderRadius:11,borderWidth:1,borderColor:'#4C4A64',backgroundColor:'#25283E',alignItems:'center',justifyContent:'center'},
+ setupSwap:{flexDirection:'row',alignItems:'center',gap:7,minHeight:44,paddingVertical:8,flexShrink:1},
+ setupSwapText:{flexShrink:1,fontSize:12,lineHeight:18,color:colors.textSoft},
  wrapper:{gap:12},gameCard:{gap:7,paddingHorizontal:10},
  matchHeading:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},
  matchTime:{color:colors.cyan,fontSize:15,fontWeight:'900'},

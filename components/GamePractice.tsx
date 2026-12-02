@@ -10,9 +10,10 @@ import { Btn, Card, Muted, Text } from './ui';
 export function GamePractice({ kind, id = '', rotated=false }: { kind: MinigameKind; id?: string; rotated?:boolean }) {
   const [open, setOpen] = useState(false);
   return <View style={{ gap: 10 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.open}
+    <Pressable accessibilityRole="button" accessibilityLabel={translate('Puanı etkilemeyen deneme')} accessibilityState={{ expanded: open }} style={[styles.open,kind==='pong'&&{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:15,paddingVertical:14,borderRadius:14,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33'}]}
       onPress={() => setOpen(value => !value)}>
-      <Text style={{ color: colors.cyan }}>{translate("Puanı etkilemeyen deneme")} {open ? '⌃' : '⌄'}</Text>
+      <Text style={kind==='pong'?{flex:1,color:colors.text,fontSize:14,lineHeight:21}:{color:colors.cyan}}>{translate("Puanı etkilemeyen deneme")}{kind!=='pong'&&(open ? ' ⌃' : ' ⌄')}</Text>
+      {kind==='pong'&&<Ionicons name={open?'chevron-up':'chevron-down'} size={18} color={colors.muted}/>}
     </Pressable>
     {open && <PracticeBoard rotated={rotated} kind={kind} variant={minigameVariant(kind, id)} />}
   </View>;
