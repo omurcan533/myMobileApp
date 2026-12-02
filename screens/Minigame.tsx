@@ -281,7 +281,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
       <ScrollView key={mg.id+':'+String(isPreparing)+':'+String(mg.kind === 'math_guess' && !live)} ref={scrollRef} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} scrollEnabled={!pongHolding && !(mg.kind === 'line_connect' && lineDrawing)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={[{ flex: 1,minHeight:0 }, pongWebStyle]} contentContainerStyle={[s.scroll,live&&!isPreparing&&{gap:8,paddingTop:0,paddingBottom:4},pongWebStyle]} showsVerticalScrollIndicator={false}>
         {!live && <View ref={mg.kind==='pong'?undefined:anchorRef} collapsable={false} onLayout={measure}>
           {mg.kind==='pong' ? <PongRoundOutcome ctx={ctx} winner={mg.winner_side} reason={resultReason} reward={translate("+2 puan")} /> :
-          <RoundOutcome ctx={ctx} winner={social?null:mg.winner_side} title={social?translate('Grup seçimini yaptı'):undefined} reason={resultReason} reward={translate("+2 puan")} compact={mg.kind==='math_guess'} nextCard={mg.kind==='survivor_memory'}
+          <RoundOutcome ctx={ctx} winner={social?null:mg.winner_side} title={social?translate('Grup seçimini yaptı'):undefined} reason={resultReason} reward={translate("+2 puan")} compact={mg.kind==='math_guess'} nextCard={mg.kind==='survivor_memory'||mg.kind==='tug_of_war'}
             nextLabel={mg.kind==='math_guess' && mathIndex<(mg.math_state?.count??1) ? translate("Sıradaki soru") : translate("Sıradaki aşamaya geç")}
             onContinue={me.is_host ? continueGame : undefined}
             disabled={!continueReady || busy || data.room.paused} busy={busy}>

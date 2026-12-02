@@ -103,7 +103,26 @@ export function TugOfWar({event,players,myId,isHost,main=false,paused=false,paus
    channel.current?.send({type:'broadcast',event:'pull',payload:{replay:true}}).catch(()=>{});
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };
- const winner=state.a===state.b?loc('Berabere','Draw'):state.a>state.b?loc('A Takımı','Team A'):loc('B Takımı','Team B');
+ if(remaining===0)return <View style={{gap:14}} testID="tug-final-details">
+  <Title size={22}>{loc('Halat Arenası','Tug Arena')}</Title>
+  <Card gradient={['#1B1E33','#1B1E33']} style={{gap:16,padding:16,borderRadius:18,borderColor:'#34364D'}}>
+   <View style={{gap:6}}>
+    <Title size={21} color={leading?teamColor(leading):colors.text}>{leading?loc(`Takım ${leading} kazandı`,`Team ${leading} won`):loc('Berabere','Draw')}</Title>
+    <Muted>{leading?`${Math.abs(difference)} ${loc('kuvvet fark','force difference')}`:loc('Kuvvetler eşit','Forces are equal')}</Muted>
+   </View>
+   <View style={{height:1,backgroundColor:'#34364D'}}/>
+   <View style={{flexDirection:'row'}}>{(['A','B'] as const).map((key,index)=><View key={key} style={{flex:1,minWidth:0,gap:7,alignItems:'center',borderLeftWidth:index===1?1:0,borderLeftColor:'#44425E'}}>
+    <Muted>{team(key)}</Muted><Text display style={{fontSize:28,lineHeight:38,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums']}}>{key==='A'?state.a:state.b}</Text>
+   </View>)}</View>
+   <View style={{borderRadius:12,overflow:'hidden'}}><TugArena blue={state.a} red={state.b} time={Number.isFinite(Date.parse(event.resolved_at))?Date.parse(event.resolved_at):clockNow} wide={wide} height={wide?200:155}/></View>
+   <Text style={{color:colors.text,fontSize:14,fontWeight:'600'}}>{loc('Sen:','You:')} {side?team(side):loc('Seyirci','Spectator')}</Text>
+   <Muted style={{fontSize:13,lineHeight:20}}>{loc('Sonuç toplam kuvvete göre belirlendi.','The result is based on total force.')}</Muted>
+  </Card>
+  {!main&&<Muted>{loc('Etkinliği oda kurucusu bitirdiğinde ana oyun devam eder.','The main game continues when the host ends this event.')}</Muted>}
+  {isHost&&!main&&<Pressable accessibilityRole="button" onPress={replay} disabled={busy} style={{padding:17,alignItems:'center',borderRadius:15,backgroundColor:busy?'#394467':'#5633CA'}}><Text style={{color:'#FFFFFF',fontSize:16,fontWeight:'700'}}>{busy?loc('Hazırlanıyor…','Preparing…'):loc('🔁 TEKRAR OYNA','🔁 PLAY AGAIN')}</Text></Pressable>}
+  {!isHost&&!main&&<Muted>{loc('Tekrar oynamak için kurucuyu bekle.','Wait for the host to replay.')}</Muted>}
+  {!!error&&<Text style={{color:'#FF8592'}}>{error}</Text>}
+ </View>;
  return <View style={{gap:compact?6:12}}>
   {main&&paused&&<Title size={20}>{loc('⏸️ OYUN DURAKLATILDI','⏸️ GAME PAUSED')}</Title>}
   {main&&clockNow<Date.parse(startedAt)&&<Title size={20}>⏳ {loc('Başlıyor:','Starting in:')} {Math.ceil((Date.parse(startedAt)-now)/1000)}</Title>}
@@ -136,13 +155,7 @@ export function TugOfWar({event,players,myId,isHost,main=false,paused=false,paus
    {!compact&&<Muted>{loc('Yeşilde yakala: +35 ila +100 kuvvet. Dışarıda bas: -45 kuvvet. Hedef her geçişte yakalanamayabilir!','Hit the green zone: +35 to +100 force. Miss: -45 force. The target may be unreachable on some passes!')}</Muted>}
    <Pressable onPress={pull} disabled={busy||(main&&paused)||!side||(main&&clockNow<Date.parse(startedAt))} style={{padding:20,alignItems:'center',borderRadius:16,borderWidth:2,borderColor:'#A77BFF',backgroundColor:busy||(main&&paused)?'#394467':'#5633CA'}}><Text style={{color:'#FFFFFF',fontSize:23,fontWeight:'900'}}>{loc('✊ HALATI ÇEK!','✊ PULL THE ROPE!')}</Text></Pressable>
    {!!feedback&&<Text style={{color:lastHit?'#A0FFDA':'#FFB0B0',fontSize:17,fontWeight:'900',textAlign:'center'}}>{feedback}</Text>}
-  </Card>:<Card style={{gap:10}}>
-   <Title size={24}>🏆 {winner}</Title>
-   <Text style={{color:'#E8F1FF'}}>{team('A')}: {state.a} · {team('B')}: {state.b} {loc('kuvvet','force')}</Text>
-   <Muted>{loc('Etkinliği oda kurucusu bitirdiğinde ana oyun devam eder.','The main game continues when the host ends this event.')}</Muted>
-   {isHost&&!main&&<Pressable onPress={replay} disabled={busy} style={{padding:17,alignItems:'center',borderRadius:15,backgroundColor:busy?'#394467':'#5633CA'}}><Text style={{color:'#FFFFFF',fontSize:18,fontWeight:'900'}}>{busy?loc('Hazırlanıyor…','Preparing…'):loc('🔁 TEKRAR OYNA','🔁 PLAY AGAIN')}</Text></Pressable>}
-   {!isHost&&!main&&<Muted>{loc('Tekrar oynamak için kurucuyu bekle.','Wait for the host to replay.')}</Muted>}
-  </Card>}
+  </Card>:null}
   {!wide&&!compact&&<Muted>{loc('📱 Telefonu yatay çevirerek arenayı daha geniş görebilirsin.','📱 Rotate your phone for a wider arena view.')}</Muted>}
   {!!error&&<Text style={{color:'#FF8592'}}>{error}</Text>}
  </View>;
