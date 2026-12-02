@@ -12,6 +12,7 @@ import { TugOfWar } from '../components/TugOfWar';
 import { SurvivorMemoryGame } from '../components/SurvivorMemoryGame';
 import { SurvivorResults } from '../components/SurvivorResults';
 import { LineConnectGame } from '../components/LineConnectGame';
+import { LineConnectDetails } from '../components/LineConnectDetails';
 import { SongCompleteGame } from '../components/SongCompleteGame';
 import { FriendMemoryQuiz } from '../components/FriendMemoryQuiz';
 import { PongRematch,PongRematchHandle,PongShortcutState } from '../components/PongRematch';
@@ -315,10 +316,10 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
         ) : mg.kind === 'song_complete' ? (
           <SongCompleteGame key={mg.id} id={mg.id} prompt={mg.prompt ?? ''} live={live} canPlay={go} paused={data.room.paused} winner={mg.winner_side} side={me.team_side} onError={message=>show(message,'error')} />
         ) : mg.kind === 'line_connect' ? (
-          <LineConnectGame key={mg.id} onDrawingChange={setLineDrawing} board={mg.line_connect_state as any} disabled={!!mine || !live || !go || data.room.paused} onWin={async (paths) => {
+          live ? <LineConnectGame key={mg.id} onDrawingChange={setLineDrawing} board={mg.line_connect_state as any} disabled={!!mine || !live || !go || data.room.paused} onWin={async (paths) => {
             try { await api.submitLineConnect(mg.id, paths); soundFx.correct(); haptic.success(); }
             catch (error) { show((error as Error).message, 'error'); throw error; }
-          }} />
+          }} /> : null
         ) : mg.kind === 'math_guess' ? (
           live ? mathGame : null
         ) : (mg.kind === 'reflex' || mg.kind === 'memory') ? (
@@ -373,14 +374,9 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
           })}
         </Card>}
         {live && mg.kind==='line_connect' && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Oyuncu durumunu gör")} tone="ghost" size="sm" onPress={()=>setShowDetails(value=>!value)}/>}
-        {mg.kind === 'line_connect' && showDetails && <Card style={{gap:8}}>
-          <Title size={18}>{live ? translate("Bitirme Süreleri · Yarış Devam Ediyor") : translate("Bitirme Sıralaması")}</Title>
-          {[...data.players].sort((a,b)=>(entries.find(e=>e.player_id===a.id)?.reaction_ms??Infinity)-(entries.find(e=>e.player_id===b.id)?.reaction_ms??Infinity)).map((player,index)=>{
-            const entry=entries.find(e=>e.player_id===player.id);
-            return <Text key={player.id} style={{color:colors.text}}>{index+1}. {player.nickname} · {entry?.reaction_ms!=null ? format("{0} sn", (entry.reaction_ms/1000).toFixed(2)) : live ? translate("Çözüyor…") : translate("Tamamlayamadı")}{!live&&player.id===lineWinner?.id?' 🏆':''}</Text>;
-          })}
-          {!!mine&&live&&<Muted>{translate("Süren kaydedildi. Herkes tamamlayınca veya 30 saniye dolunca sonuçlar açılır.")}</Muted>}
-        </Card>}
+        {mg.kind==='line_connect'&&showDetails&&<LineConnectDetails ctx={ctx} entries={entries} live={live}>
+          {!live&&<LineConnectGame key={mg.id} board={mg.line_connect_state as any} disabled/>}
+        </LineConnectDetails>}
 
         {/* Katılım Durumu */}
         {live && mg.kind !== 'pong' && <View style={s.progressWrap}>
