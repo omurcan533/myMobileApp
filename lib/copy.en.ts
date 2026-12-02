@@ -19,6 +19,11 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Sorunun başlangıcından itibaren geçen süre.": "Time elapsed since the question started.",
   "Tahmin: {0}": "Guess: {0}",
   "Süre kaydı yok": "No timing recorded",
+  "Parkur süreleri": "Course times",
+  "Tamamlayan oyuncu": "Completed by",
+  "Oyuncu kaydı yok": "Player not recorded",
+  "En hızlı": "Fastest",
+  "Sıradaki aşama": "Next stage",
   "Rolünü aynı takımdan başka bir oyuncuya devredebilirsin.": "You can transfer your role to another player on your team.",
   "Takım A: {0}, Takım B: {1}": "Team A: {0}, Team B: {1}",
   "Güvenlik · Bildir / Engelle": "Safety · Report / Block",
@@ -1338,3 +1343,4 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Zıplayan Bacak": "Spring Leg",
   "Sanatçıya ve eksik şarkı adına bakarak tam şarkı adını yaz. Doğru cevabı bulana kadar tekrar deneyebilirsin. İlk doğru yanıt takımına +2 puan ve bonus parça kazandırır. Süre 65 saniye.": "Look at the artist and the missing song title, then enter its full title. Keep trying until you get it right. The first correct answer earns your team 2 points and a bonus part. You have 65 seconds."
 };
+
