@@ -576,12 +576,13 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
     {!compactControls&&<Muted style={{textAlign:'center'}}>{loc('Hareket ettirmek için tuşa basılı tut.','Hold the button to move.')}</Muted>}
     {controlError&&<Muted style={styles.error}>{loc('Kontrol hatası:','Control error:')} {controlError}</Muted>}
    </View>:<Muted style={{textAlign:'center'}}>{countdown>0?loc('Geri sayım bitince kontroller açılır.','Controls unlock after the countdown.'):live&&!mg.starts_at?loc('Kuralları oku; yönetici oyunu başlatacak.','Read the rules; the host will start the game.'):live&&mySlot?loc('Kontroller hazırlanıyor…','Preparing controls…'):live?loc('Seyircisin! Arkadaşlarını destekle.','You are spectating! Cheer on your friends.'):loc('Maç tamamlandı.','Match complete.')}</Muted>}
-   {(!live||serverFinished)&&state&&<View style={styles.results}>
-    <Title size={18}>{loc('⚽ Gol Kralı','⚽ Top Scorer')}</Title>
-    {top.length?<Text style={styles.starText}>{top.map(([id])=>playerName(id)).join(' · ')} — {high} {loc('gol katkısı','goal contributions')}</Text>:<Muted>{loc('Oyuncu bazında gol katkısı kaydı yok.','No player goal contributions recorded.')}</Muted>}
-    <Muted>{loc('Gol katkısı son çubuk temasındaki yönlendiriciye yazılır.','Goal contributions go to the player controlling the last paddle touch.')}</Muted>
-    <Title size={18}>{loc('🏅 Savunma Yıldızları','🏅 Defensive Stars')}</Title>
-    <Muted>A: {state.savesA??0} · B: {state.savesB??0} {loc('kurtarış','saves')}</Muted>
+   {(!live||serverFinished)&&state&&<View style={styles.results} testID="pong-awards-card">
+    <View style={styles.awardHeading}><Ionicons name="trophy-outline" size={24} color={colors.violet}/><Title size={18}>{loc('Gol Kralı','Top Scorer')}</Title></View>
+    {top.length?<View style={styles.scorerRow}><Text style={styles.scorerName}>{top.map(([id])=>playerName(id)).join(' · ')}</Text><View style={styles.goalBadge}><Text style={styles.goalBadgeText}>{high} {loc('gol katkısı','goal contributions')}</Text></View></View>:<Muted>{loc('Oyuncu bazında gol katkısı kaydı yok.','No player goal contributions recorded.')}</Muted>}
+    <Muted style={styles.awardNote}>{loc('Gol katkısı son çubuk temasındaki yönlendiriciye yazılır.','Goal contributions go to the player controlling the last paddle touch.')}</Muted>
+    <View style={styles.awardDivider}/>
+    <View style={styles.awardHeading}><Ionicons name="medal-outline" size={24} color="#D5BD7C"/><Title size={18}>{loc('Savunma Yıldızları','Defensive Stars')}</Title></View>
+    <View style={styles.saveTotals}>{(['A','B'] as const).map(side=><View key={side} style={[styles.saveColumn,side==='B'&&styles.saveColumnDivider]}><Muted>{side==='A'?loc('Takım A','Team A'):loc('Takım B','Team B')}</Muted><Text style={styles.saveCount}>{(side==='A'?state.savesA:state.savesB)??0} {loc('kurtarış','saves')}</Text></View>)}</View>
     <Text style={styles.starText}>{(state.savesA??0)===(state.savesB??0)?loc('Takımlar eşit savunma yaptı.','Both teams defended equally.'):(state.savesA??0)>(state.savesB??0)?loc('Takım A: ','Team A: ')+playerName(state.a1)+(state.a1===state.a2?'':loc(' ve ',' and ')+playerName(state.a2)):loc('Takım B: ','Team B: ')+playerName(state.b1)+(state.b1===state.b2?'':loc(' ve ',' and ')+playerName(state.b2))}</Text>
    </View>}
   </Card>
@@ -629,8 +630,19 @@ const styles=StyleSheet.create({
  arenaContainer:{position:'relative',alignItems:'center',justifyContent:'center'},
  countdownOverlay:{position:'absolute',top:16,alignSelf:'center',alignItems:'center',gap:4,paddingHorizontal:22,paddingVertical:10,borderRadius:14,backgroundColor:'rgba(7,23,44,0.92)',zIndex:3},
  countdownNumber:{fontSize:54,fontWeight:'900',color:colors.cyan},
- results:{alignItems:'center',gap:8,padding:16,borderRadius:14,backgroundColor:alpha(colors.gold,0.12)},
- starText:{color:colors.gold,fontSize:14,fontWeight:'800',textAlign:'center'},
+ results:{gap:14,padding:16,borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33'},
+ awardHeading:{flexDirection:'row',alignItems:'center',gap:10,flexWrap:'wrap'},
+ scorerRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
+ scorerName:{flexGrow:1,flexShrink:1,fontSize:20,lineHeight:28,fontWeight:'700',color:colors.text},
+ goalBadge:{paddingHorizontal:10,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:'#66518E',backgroundColor:'#35294F'},
+ goalBadgeText:{fontSize:13,lineHeight:19,fontWeight:'600',color:colors.text},
+ awardNote:{fontSize:12,lineHeight:18},
+ awardDivider:{height:1,backgroundColor:'#34364D',marginVertical:2},
+ saveTotals:{flexDirection:'row'},
+ saveColumn:{flex:1,minWidth:0,gap:4},
+ saveColumnDivider:{borderLeftWidth:1,borderLeftColor:'#44425E',paddingLeft:14},
+ saveCount:{fontSize:15,lineHeight:23,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums']},
+ starText:{color:colors.text,fontSize:14,lineHeight:21,fontWeight:'600'},
  reactions:{flexDirection:'row',justifyContent:'space-around',gap:5},
  reaction:{backgroundColor:'#203148',padding:8,borderRadius:12},
  error:{color:colors.gold,textAlign:'center'}

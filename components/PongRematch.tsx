@@ -1,6 +1,7 @@
 import { translate, format } from '../lib/i18n';
 import React, { forwardRef,useEffect,useImperativeHandle,useRef,useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { api } from '../lib/api';
 import { Btn, Card, Muted, Text, Title, useToast } from './ui';
@@ -94,16 +95,31 @@ export const PongRematch=forwardRef<PongRematchHandle,Props>(function PongRematc
    </Card>
    {me.is_host && !approved && <View ref={anchorRef} collapsable={false} onLayout={onAnchorLayout}><Btn title={continueReady?translate("Rövanşı Atla · Sonraki Oyuna Geç"):format("Sonuçları İncele · {0} sn", continueWait)} tone="primary" disabled={busy||!continueReady||data.room.paused} onPress={continueAfterVote} /></View>}
    {myRole && (
-    <Card style={{ gap: 10 }}>
-     <Title size={18}>{translate("Rolü Devret")}</Title>
-     <Muted>{translate("Rövanşta kendi")} {myRole.endsWith('1') ? translate("▲ YUKARI") : translate("▼ AŞAĞI")}  {translate("rolünü aynı takımdan başka bir oyuncuya devredebilirsin. Bu seçim yalnızca rövanş için geçerlidir.")}</Muted>
-     <Text style={{ color: colors.text, fontWeight: '800' }}>{translate("Mevcut rol:")} {data.players.find(p=>p.id===(state['rematch_'+myRole] ?? state[myRole]))?.nickname ?? translate("Oyuncu")}</Text>
+    <Card gradient={['#1B1E33','#1B1E33']} style={styles.transferCard}>
+     <View style={styles.heading}><Ionicons name="swap-horizontal-outline" size={25} color={colors.violet}/><Title size={18}>{translate("Rolü Devret")}</Title></View>
+     <Muted style={styles.note}>{translate('Yalnızca rövanş için geçerlidir.')}</Muted>
+     <View style={styles.currentRole} testID="pong-current-role">
+      <Text style={styles.roleLabel}>{myRole.endsWith('1') ? translate("▲ YUKARI") : translate("▼ AŞAĞI")}</Text>
+      <View style={styles.owner}><Text style={styles.ownerText}>{translate('Mevcut oyuncu:')} <Text style={{fontWeight:'700'}}>{data.players.find(p=>p.id===(state['rematch_'+myRole] ?? state[myRole]))?.nickname ?? translate("Oyuncu")}</Text></Text></View>
+     </View>
+     <Muted>{translate('Rolünü aynı takımdan başka bir oyuncuya devredebilirsin.')}</Muted>
      {candidates.length ? candidates.map(p=>(
       <Btn key={p.id} title={p.nickname + translate(" oyuncusuna devret")} tone="ghost" disabled={busy} onPress={()=>transfer(p.id)} />
-     )) : <Muted>{translate("Takımında rolü devredebileceğin uygun oyuncu bulunmuyor.")}</Muted>}
+     )) : <View style={styles.noCandidate}><Ionicons name="information-circle-outline" size={22} color={colors.textSoft}/><Muted style={{flex:1,minWidth:0}}>{translate("Takımında rolü devredebileceğin uygun oyuncu bulunmuyor.")}</Muted></View>}
     </Card>
    )}
    {toast}
   </View>
  );
+});
+
+const styles=StyleSheet.create({
+ transferCard:{gap:14,borderRadius:18,borderColor:'#34364D',padding:16},
+ heading:{flexDirection:'row',alignItems:'center',gap:10},
+ note:{fontSize:12,lineHeight:18},
+ currentRole:{flexDirection:'row',alignItems:'center',gap:12,flexWrap:'wrap',padding:12,borderRadius:12,borderWidth:1,borderColor:'#4A4762',backgroundColor:'#25283E'},
+ roleLabel:{fontSize:13,lineHeight:20,fontWeight:'700',color:colors.violet},
+ owner:{flexGrow:1,flexBasis:130,minWidth:0,borderLeftWidth:1,borderLeftColor:'#555069',paddingLeft:12},
+ ownerText:{fontSize:13,lineHeight:20,color:colors.textSoft},
+ noCandidate:{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:12,borderWidth:1,borderColor:'#4A4762',backgroundColor:'#202338'},
 });
