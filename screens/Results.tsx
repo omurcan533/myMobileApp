@@ -1,7 +1,7 @@
 import { OutcomeCard } from '../components/OutcomeCard';
 import { getLanguage, translate, useLanguage, format, languageLocale } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CanvasBoard } from '../components/Canvas';
@@ -20,6 +20,17 @@ import type { Ctx, GameResults, Side } from '../lib/types';
 
 type MatchMoment={at:string;type:'round'|'minigame'|'highlight';data:{player_id?:string|null;leading?:Side;diff?:number;a?:number;b?:number;streak?:number;seconds_to_deadline?:number;round?:number;winner?:Side|null;question?:string;correct_players?:{id:string;name:string;side:Side}[];wrong_players?:{id:string;name:string;side:Side}[];kind?:string;tug_a?:number;tug_b?:number;top_tug_player?:{id:string;name:string;force:number}|null}};
 type CeremonyAward={id:string;icon:string;title:string;player:string;playerId:string;reason:string;color:string};
+function DetailsSection({title,subtitle,icon,initialOpen=false,children}:{title:string;subtitle?:string;icon:React.ComponentProps<typeof Ionicons>['name'];initialOpen?:boolean;children:React.ReactNode}){
+ const [open,setOpen]=useState(initialOpen);
+ return <View style={s.detailsSection}>
+  <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{expanded:open}} aria-expanded={open} onPress={()=>setOpen(value=>!value)} style={({pressed})=>[s.detailsHeading,pressed&&{opacity:0.65}]}>
+   <Ionicons name={icon} size={23} color={colors.violet}/>
+   <View style={{flex:1,minWidth:0,gap:4}}><Text style={s.sectionTitle}>{title}</Text>{subtitle&&!open&&<Muted style={s.small}>{subtitle}</Muted>}</View>
+   <Ionicons name={open?'chevron-up':'chevron-down'} size={18} color={colors.textSoft}/>
+  </Pressable>
+  {open&&<View style={s.detailsContent}>{children}</View>}
+ </View>;
+}
 function buildCeremonyAwards(
  data:Ctx['data'],story:MatchMoment[],
  friendScores:{player_id:string;correct:number;attempts:number}[],
@@ -116,7 +127,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
   useLanguage();
   const { data, me, catalog, exitRoom } = ctx;
   const { width } = useWindowDimensions();
-  const colW = Math.min(320,(Math.min(width-28,680)-12)/2); // sütun genişliği
+  const colW = Math.min(320,(Math.min(width-28,680)-44)/2);
   const [res, setRes] = useState<GameResults | null>(null);
   const [matchStory,setMatchStory]=useState<MatchMoment[]>([]);
   // const [secretResults,setSecretResults]=useState<{player_id:string;key:number;status:string}[]>([]);
@@ -241,8 +252,8 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
       </View>
       <Btn title={translate('Ödül törenini izle')} size="md" tone="ghost" icon="play-outline" onPress={()=>setCeremonyDismissed(false)}/>
       <Btn title={detailsOpen?translate('Ayrıntıları gizle'):translate('Maç ayrıntıları')} size="md" tone="ghost" icon={detailsOpen?'chevron-up':'chevron-down'} onPress={()=>setDetailsOpen(value=>!value)}/>
-      {detailsOpen&&<View style={{gap:24}}>
-        <View style={{gap:12}}><Text style={s.sectionTitle}>{translate('Yaratık sergisi')}</Text>
+      {detailsOpen&&<View style={{gap:12}}>
+        <DetailsSection title={translate('Yaratık sergisi')} icon="image-outline" initialOpen>
           <View style={{flexDirection:'row',gap:12}}>{(['A','B'] as const).map(side=><View key={side} style={{flex:1,minWidth:0,gap:8}}>
             <Text style={{color:teamColor(side),fontSize:14,fontWeight:'600'}}>{teamName(side)}</Text>
             <CanvasBoard ctx={ctx} side={side} size={colW}/>
@@ -250,27 +261,27 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
             <Text style={s.small}>{res.teams[side].pieces} {translate('Parça')} · {res.teams[side].funny_votes} {translate('oy')}</Text>
             {!!res.teams[side].creature_title&&<Text style={s.small}>{res.teams[side].creature_title}</Text>}
           </View>)}</View>
-        </View>
-        <View style={{gap:14}}><Text style={s.sectionTitle}>{translate('Oyuncu notları')}</Text>
+        </DetailsSection>
+        <DetailsSection title={translate('Oyuncu notları')} subtitle={translate('Oyuncuların maç notları')} icon="person-outline">
           {data.players.filter(player=>!player.is_bot).map((player,index)=><View key={player.id} style={s.note}>
             <Text style={{fontSize:16,fontWeight:'600',color:teamColor(player.team_side)}}>{player.nickname}</Text>
             <Text style={s.body}>{shortPlayerQuip(player,index,data,friendScores,ageScores,getLanguage()==='en')}</Text>
           </View>)}
-        </View>
-        <View style={{gap:14}}><Text style={s.sectionTitle}>{translate('Ödüller')}</Text>
+        </DetailsSection>
+        <DetailsSection title={translate('Ödüller')} subtitle={translate('Maçın öne çıkanları')} icon="medal-outline">
           {ceremonyAwards.map(award=><View key={award.id} style={s.note}>
             <Text style={{fontSize:13,color:colors.muted}}>{award.icon} {award.title}</Text>
             <Text style={{fontSize:20,fontWeight:'600'}}>{award.player}</Text>
             <Text style={s.body}>{award.reason}</Text>
           </View>)}
           {!ceremonyAwards.length&&<Muted>{translate('Ödül için yeterli kayıt bulunmuyor.')}</Muted>}
-        </View>
-        {friendScores.some(score=>score.attempts>0)&&<View style={{gap:10}}><Text style={s.sectionTitle}>{translate('Dostluk hafızası')}</Text>
+        </DetailsSection>
+        {friendScores.some(score=>score.attempts>0)&&<DetailsSection title={translate('Dostluk hafızası')} subtitle={translate('Doğru / deneme')} icon="people-outline">
           {[...friendScores].filter(score=>score.attempts>0).sort((a,b)=>b.correct-a.correct).map(score=><View key={score.player_id} style={s.statRow}><Text style={s.body}>{score.nickname}</Text><Text style={s.body}>{score.correct}/{score.attempts}</Text></View>)}
-        </View>}
-        {ageScores.some(score=>score.total>0)&&<View style={{gap:10}}><Text style={s.sectionTitle}>{translate('Yaş Tahmini')}</Text>
+        </DetailsSection>}
+        {ageScores.some(score=>score.total>0)&&<DetailsSection title={translate('Yaş Tahmini')} subtitle={translate('Doğru / toplam')} icon="calendar-outline">
           {ageScores.filter(score=>score.total>0).map(score=><View key={score.player_id} style={s.statRow}><Text style={s.body}>{score.correct===score.total?'🏅 ':''}{data.players.find(player=>player.id===score.player_id)?.nickname??translate('Oyuncu')}</Text><Text style={s.body}>{score.correct}/{score.total}</Text></View>)}
-        </View>}
+        </DetailsSection>}
         {/* Gizli görev sonuçları geçici olarak kapalı.
         {!!secretResults.length&&<View style={{gap:14}}><Text style={s.sectionTitle}>{translate('Gizli görevler')}</Text>
           <Muted>{translate('Tamamlama oyuncunun kendi beyanına dayanır.')}</Muted>
@@ -291,6 +302,9 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
   </Screen>;
 }
 const s=StyleSheet.create({
+  detailsSection:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',overflow:'hidden'},
+  detailsHeading:{minHeight:64,flexDirection:'row',alignItems:'center',gap:10,padding:14},
+  detailsContent:{paddingHorizontal:14,paddingBottom:16,gap:14},
   header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingBottom:14},
   scroll:{gap:18,paddingBottom:20,maxWidth:680,width:'100%',alignSelf:'center'},
   center:{flex:1,gap:14,alignItems:'center',justifyContent:'center'},
