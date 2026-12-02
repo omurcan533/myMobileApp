@@ -4,6 +4,8 @@ import {ActivityIndicator,StyleSheet,View,Pressable,TextInput,Animated,Keyboard,
 import {api,GameError} from '../lib/api';
 import {serverNow} from '../lib/serverTime';
 import {haptic} from '../lib/haptics';
+import {Ionicons} from '@expo/vector-icons';
+import {colors} from '../lib/theme';
 import {Card,Muted,Title,Text,Btn,Sheet} from './ui';
 import {usePlaySize} from './PlayLayout';
 
@@ -144,8 +146,19 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
     </Pressable>
    }))}
   </View>
-  <Text style={styles.notice} >{translate('Takımın:')} {Math.min(7,own?.row??0)}/7 · {translate('Rakip:')} {Math.min(7,opponent?.row??0)}/7</Text>
-  {own?.finished_ms!=null && <Text style={styles.notice}>{translate('Süreniz:')} {(own.finished_ms/1000).toFixed(2)} {translate('sn')}</Text>}
+  <View style={styles.progressCard} testID="survivor-progress-card">
+   <View style={styles.progressColumns}>{[{label:translate('Takımın'),value:own?.row??0},{label:translate('Rakip'),value:opponent?.row??0}].map(({label,value},index)=>{
+    const count=Math.max(0,Math.min(7,value));
+    return <View key={index} style={[styles.progressColumn,index===1&&styles.progressDivider]}>
+     <Muted style={styles.progressLabel}>{label}</Muted>
+     <View style={styles.progressCountRow}><Text display style={styles.progressCount}>{count}/7</Text>{count===7&&<Ionicons name="checkmark-circle-outline" size={22} color={colors.violet}/>}</View>
+     {count===7&&<Muted style={styles.progressLabel}>{translate('Tamamlandı')}</Muted>}
+    </View>;
+   })}</View>
+   {own?.finished_ms!=null&&<View style={styles.finishTime}>
+    <Ionicons name="stopwatch-outline" size={21} color={colors.muted}/><Muted style={{flex:1}}>{translate('Süreniz:')}</Muted><Text style={styles.finishTimeValue}>{(own.finished_ms/1000).toFixed(2)} {translate('sn')}</Text>
+   </View>}
+  </View>
   <View style={styles.feedback}><Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.notice,{fontSize:12,color:busy?'#FFD166':flipped?.outcome==='red'?'#FF7A88':'#BDC3E1'}]}>{busy?translate('Dokunuşun alındı · Sonuç bekleniyor…'):feedback||' '}</Text></View>
   <Btn title={translate('Takım Sohbeti')} size="sm" tone="ghost" onPress={()=>setChatOpen(true)}/>
   <Sheet visible={chatOpen} onClose={closeChat}>
@@ -161,6 +174,12 @@ export function SurvivorMemoryGame({id,startsAt,live,paused,isCaptain,side,state
  </Card>;
 }
 const styles=StyleSheet.create({
+ progressCard:{padding:14,gap:14,borderRadius:16,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33'},
+ progressColumns:{flexDirection:'row'},progressColumn:{flex:1,minWidth:0,gap:5,alignItems:'center'},
+ progressDivider:{borderLeftWidth:1,borderLeftColor:'#44425E'},progressLabel:{fontSize:12,lineHeight:18},
+ progressCountRow:{flexDirection:'row',alignItems:'center',gap:7},progressCount:{fontSize:24,lineHeight:32,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums']},
+ finishTime:{flexDirection:'row',alignItems:'center',gap:8,paddingTop:12,borderTopWidth:1,borderTopColor:'#34364D'},
+ finishTimeValue:{fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,fontVariant:['tabular-nums']},
  feedback:{minHeight:32,justifyContent:'center'},
  notice:{color:'#BDC3E1',fontWeight:'700',textAlign:'center'},
  grid:{flexDirection:'row',flexWrap:'wrap',gap:6,alignSelf:'center',width:'100%',maxWidth:360,justifyContent:'center'},

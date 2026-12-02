@@ -20,6 +20,8 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Tahmin: {0}": "Guess: {0}",
   "Süre kaydı yok": "No timing recorded",
   "Parkur süreleri": "Course times",
+  "Takımın": "Your team",
+  "Tamamlandı": "Completed",
   "Tamamlayan oyuncu": "Completed by",
   "Oyuncu kaydı yok": "Player not recorded",
   "En hızlı": "Fastest",
