@@ -13,6 +13,8 @@ export const ENGLISH_COPY: Record<string, string> = {
   "Maçın öne çıkanları": "Match highlights",
   "Doğru / deneme": "Correct / attempts",
   "Doğru / toplam": "Correct / total",
+  "Son rakamı sil": "Delete last digit",
+  "Temizle": "Clear",
   "Rolünü aynı takımdan başka bir oyuncuya devredebilirsin.": "You can transfer your role to another player on your team.",
   "Takım A: {0}, Takım B: {1}": "Team A: {0}, Team B: {1}",
   "Güvenlik · Bildir / Engelle": "Safety · Report / Block",

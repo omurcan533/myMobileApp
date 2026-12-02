@@ -237,7 +237,8 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
       key={mg.id}
       ctx={ctx}
       entries={entries}
-      prompt={`${mg.math_state?format("Soru {0}/{1}", mathIndex, mg.math_state.count)+"\n":''}${(mg.prompt ?? translate("Sayıyı tahmin et")).replace(/(\d)\s+[.·⋅*]\s+(?=\d)/g, "$1 × ")}`}
+      questionLabel={mg.math_state?format("Soru {0}/{1}", mathIndex, mg.math_state.count):undefined}
+      prompt={(mg.prompt ?? translate("Sayıyı tahmin et")).replace(/(\d)\s+[.·⋅*]\s+(?=\d)/g, "$1 × ")}
       targetNum={mg.target_num ?? null}
       live={live}
       mineGuess={mine?.guess_num ?? null}
@@ -286,7 +287,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
             {mg.kind==='survivor_memory' && (['A','B'] as const).map(side=><Text key={side} style={{color:teamColor(side),fontSize:16}}>{teamName(side)} · {mg.survivor_state?.[side]?.finished_ms!=null ? format('{0} sn',(mg.survivor_state[side].finished_ms/1000).toFixed(2)) : translate('Tamamlayamadı')}</Text>)}
           </RoundOutcome>}
         </View>}
-        {live && mg.kind!=='pong' && mg.kind!=='tug_of_war' && <View style={s.taskBand}>
+        {live && mg.kind!=='pong' && mg.kind!=='tug_of_war' && <View style={[s.taskBand,mg.kind==='math_guess'&&s.mathTaskBand]}>
           <Ionicons name={mg.kind==='survivor_memory'&&me.is_captain?'ribbon':'bulb-outline'} size={20} color={colors.mint}/>
           <Text style={s.taskText}>{task}</Text>
         </View>}
@@ -918,9 +919,9 @@ function SocialGuess({
 // 5. HIZLI MATEMATİK & TAHMİN OYUNU
 // =================================================================
 function MathGuessGame({
-  ctx, entries, prompt, targetNum, live, mineGuess, onSubmit, busy,
+  ctx, entries, prompt, questionLabel, targetNum, live, mineGuess, onSubmit, busy,
 }: {
-  ctx: Ctx; entries: MinigameEntry[]; prompt: string; targetNum: number | null; live: boolean;
+  ctx: Ctx; entries: MinigameEntry[]; prompt: string; questionLabel?:string; targetNum: number | null; live: boolean;
   mineGuess: number | null; onSubmit: (val: number) => void; busy: boolean;
 }) {
   const { data, me } = ctx;
@@ -969,7 +970,7 @@ function MathGuessGame({
 
 
   const guessesCard = (
-    <Card style={{gap:8}}>
+    <Card gradient={['#1B1E33','#1B1E33']} style={{gap:8,padding:14,borderColor:'#34364D'}}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <SectionLabel>{translate("Tüm Tahminler")}</SectionLabel>
         <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '700' }}>
@@ -1035,18 +1036,20 @@ function MathGuessGame({
   );
 
   return (
-    <View style={{gap:compact?6:16}}>
+    <View style={{gap:14}} testID="math-guess-game">
       {!live && guessesCard}
-      <Card accent={colors.cyan} style={[s.promptCard,compact&&{padding:10,gap:6}]}>
-        <Text display style={s.prompt}>{prompt}</Text>
+      <Card gradient={['#1B1E33','#1B1E33']} style={s.mathGameCard}>
+        <View style={[s.mathQuestion,live&&!done&&s.mathQuestionDivider]}>
+        {questionLabel&&<Muted style={{fontSize:12,lineHeight:18}}>{questionLabel}</Muted>}
+        <Text display style={s.mathPrompt}>{prompt}</Text>
         {!compact&&<Muted>{translate("Fark eşitse daha hızlı gönderen kazanır.")}</Muted>}
-      </Card>
+        </View>
       {live && !done && (
-        <Card style={{ gap: compact?6:14,padding:compact?10:16 }}>
+        <View style={{gap:12}}>
           {/* Giriş Ekranı */}
-          <View style={[s.mathDisplay,compact&&{padding:6,minHeight:44}]}>
-            <Text display style={s.mathDisplayText}>
-              {val || <Text style={{ color: colors.muted }}>{translate("Tahminini gir…")}</Text>}
+          <View style={s.mathDisplay} testID="math-display">
+            <Text display style={[s.mathDisplayText,!val&&s.mathPlaceholder]}>
+              {val || translate("Tahminini gir…")}
             </Text>
           </View>
 
@@ -1055,12 +1058,15 @@ function MathGuessGame({
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((k) => (
               <Tap
                 key={k}
+                accessibilityRole="button"
+                accessibilityLabel={k==='⌫'?translate('Son rakamı sil'):k==='C'?translate('Temizle'):k}
+                disabled={busy||data.room.paused}
                 color={alpha(colors.cyan, 0.34)}
                 accent={colors.cyan}
                 scaleTo={0.88}
                 onPress={() => (k === 'C' ? clear() : k === '⌫' ? backspace() : pressDigit(k))}
                 style={[
-                  s.numPadKey,compact&&{height:44,borderRadius:10},
+                  s.numPadKey,
                   (k === 'C' || k === '⌫') && s.numPadActionKey,
                 ]}
               >
@@ -1072,21 +1078,28 @@ function MathGuessGame({
           </View>
 
           <Btn
-            size="sm" title={translate("Tahmini Gönder")}
+            size="md" title={translate("Tahmini Gönder")}
             icon="send"
             tone="success"
-            disabled={!val}
+            disabled={!val||data.room.paused}
             loading={busy}
             onPress={handleSend}
           />
-        </Card>
+        </View>
       )}
+      </Card>
       {live && guessesCard}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  mathTaskBand:{backgroundColor:'transparent',padding:0,paddingBottom:4},
+  mathGameCard:{gap:14,padding:14,borderRadius:18,borderColor:'#34364D'},
+  mathQuestion:{gap:8},
+  mathQuestionDivider:{paddingBottom:14,borderBottomWidth:1,borderBottomColor:'#34364D'},
+  mathPrompt:{color:colors.text,fontSize:20,lineHeight:28,fontWeight:'700',textAlign:'left'},
+  mathPlaceholder:{fontSize:16,lineHeight:24,fontWeight:'400',color:colors.muted},
   taskBand: {flexDirection:'row',alignItems:'flex-start',gap:10,backgroundColor:alpha(colors.mint,0.09),borderRadius:16,padding:14},
   taskText: {flex:1,color:colors.textSoft,fontSize:15,lineHeight:22},
   lineResultOverlay: { marginTop: 14, borderWidth: 2, borderRadius: 24, paddingVertical: 30, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', gap: 14, overflow: 'hidden', minHeight: 280 },
@@ -1273,41 +1286,39 @@ const s = StyleSheet.create({
   mathAnswerValue: {color:colors.text,fontSize:23,fontWeight:'900'},
   mathDisplay: {
     backgroundColor: colors.inset,
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.borderLight,
-    paddingVertical: 14,
+    paddingVertical: 10,
     paddingHorizontal: 16,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    minHeight: 56,
+    minHeight: 48,
   },
-  mathDisplayText: { fontSize: 28, fontWeight: '900', color: colors.cyan },
+  mathDisplayText: { fontSize: 26, fontWeight: '700', color: colors.text },
   numPadGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   numPadKey: {
     width: '30%',
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: colors.inset,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+    height: 48,
+    borderRadius: 11,
+    backgroundColor: '#292C43',
+    borderWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   numPadActionKey: {
-    backgroundColor: alpha(colors.cyan, 0.12),
-    borderColor: alpha(colors.cyan, 0.35),
+    backgroundColor: '#292C43',
   },
   numPadKeyText: { fontSize: 22, fontWeight: '800', color: colors.text },
   guessRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: alpha(colors.surface2, 0.45),
+    backgroundColor: 'transparent',
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 0,
+    borderRadius: 0,
+    borderTopWidth: 1,
     borderColor: colors.border,
   },
   guessBadge: {

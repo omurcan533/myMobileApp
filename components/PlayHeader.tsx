@@ -21,7 +21,8 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
   const seconds = Math.max(0, Math.ceil(left));
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   return <>
-    <View style={styles.row}>
+    <View style={styles.header}>
+    <View style={styles.row} testID="play-timer-bar">
       <Pressable accessibilityRole="button" accessibilityLabel={translate("Takım bilgilerini aç")}
         style={styles.scoreGroup} onPress={() => setOpen(true)}>
         <Text style={[styles.team, { color: teamColor(mine) }]}>{translate("Biz")} {ctx.data.teams.find(team => team.side === mine)?.score ?? 0}</Text>
@@ -35,11 +36,12 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
         <Ionicons name="ellipsis-horizontal" color={colors.text} size={22} />
       </Pressable>
     </View>
-    {!hideLabel&&<Text style={styles.label}>{label}</Text>}
+    {!hideLabel&&<Text style={styles.label} testID="play-game-label">{label}</Text>}
     {onJoker && <View style={styles.tools}>
       <Btn title={format("Joker ({0})", ctx.data.teams.find(team => team.side === mine)?.jokers_left ?? 0)}
         icon="sparkles" size="sm" tone="ghost" disabled={busy || ctx.data.room.paused} onPress={onJoker} />
     </View>}
+    </View>
     <Sheet visible={open} onClose={() => setOpen(false)}>
       <Title size={22}>{translate("Oyun Menüsü")}</Title>
       <Muted>{instructions}</Muted>
@@ -56,12 +58,13 @@ export function PlayHeader({ ctx, left, label, instructions, onPause, onJoker, b
   </>;
 }
 const styles = StyleSheet.create({
+  header:{marginBottom:12,flexShrink:0},
   row: { minHeight: 52, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   scoreGroup: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   team: { fontSize: 13, fontWeight: '600' },
   separator: { color: colors.muted, fontSize: 13 },
   time: { color: colors.text, fontSize: 23, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  label: { color: colors.muted, fontSize: 13, marginBottom: 12 },
+  label: { color: colors.muted, fontSize: 13, lineHeight:20, marginTop:10 },
   menu: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tools: { alignItems: 'flex-end', marginBottom: 6 },
 });
