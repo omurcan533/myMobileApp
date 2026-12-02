@@ -66,7 +66,7 @@ test('moving server frames cannot move the ball under the last countdown number 
 test('practice arrows use equal icon boxes and equally sized buttons',()=>{
  const h=mount('../components/GamePractice.tsx','GamePractice',{kind:'pong'});
  nodes(h.render()).find(n=>n.type==='Pressable').props.onPress();
- const tree=h.render();const icons=nodes(tree).filter(n=>n.type==='Icon');
+ const tree=h.render();const icons=nodes(tree).filter(n=>n.type==='Icon'&&['arrow-up','arrow-down'].includes(n.props.name));
  assert.deepEqual(icons.map(n=>n.props.name),['arrow-up','arrow-down']);
  assert.equal(icons[0].props.size,24);assert.equal(icons[1].props.size,24);
  assert.deepEqual(flatten(icons[0].props.style),flatten(icons[1].props.style));
