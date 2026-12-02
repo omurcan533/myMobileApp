@@ -1011,12 +1011,12 @@ function MathGuessGame({
               key={p.id}
               style={[
                 s.guessRow,
-                !live && {paddingVertical:4},
-                isWinner && { borderColor: tColor, backgroundColor: alpha(tColor, 0.12) },
+                !live && {paddingVertical:8},
+                isWinner && { borderWidth:1,borderRadius:12,paddingVertical:10,borderColor: alpha(tColor,0.35), backgroundColor: alpha(tColor, 0.12) },
               ]}
             >
               <Avatar source={avatarFor(p.nickname, p.avatar_id)} size={live ? 36 : 26} ring={tColor} />
-              <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flex: 1, minWidth:0, gap: 2 }}>
                 <Text numberOfLines={1} style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
                   {p.nickname} {isMe ? translate('(Sen)') : ''}
                 </Text>
@@ -1332,7 +1332,7 @@ const s = StyleSheet.create({
     gap: 12,
     backgroundColor: 'transparent',
     paddingVertical: 10,
-    paddingHorizontal: 0,
+    paddingHorizontal: 10,
     borderRadius: 0,
     borderTopWidth: 1,
     borderColor: colors.border,
