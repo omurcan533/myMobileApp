@@ -24,6 +24,7 @@ import { useNow } from '../hooks/useNow';
 import { serverNow } from '../lib/serverTime';
 import { minigameVariant } from '../lib/minigameVariant';
 import { memoryFrame } from '../lib/memoryTimeline';
+import { mathGuessSeconds } from '../lib/mathGuessTiming';
 import { api, GameError } from '../lib/api';
 import { avatarFor } from '../lib/art';
 import { latestMinigame, secondsLeft } from '../lib/selectors';
@@ -101,9 +102,10 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const total = data.players.length;
   const pongDeadline=mg.kind==='pong'&&pongTiming?.matchId===mg.id?pongTiming.endsAt:null;
   const phaseEndsAt=pongDeadline??data.room.phase_ends_at;
-  const left = data.room.paused && data.room.paused_at && phaseEndsAt
-    ? Math.max(0, (Date.parse(phaseEndsAt) - Date.parse(data.room.paused_at)) / 1000)
-    : secondsLeft(phaseEndsAt, mg.kind==='pong'&&pongClockOffset!==null?pongNow:now);
+  const timerNow = data.room.paused && data.room.paused_at
+    ? Date.parse(data.room.paused_at) : mg.kind==='pong'&&pongClockOffset!==null?pongNow:now;
+  const timerStart = mg.kind==='pong'&&pongTiming?.matchId===mg.id ? pongTiming.startsAt : mg.starts_at;
+  const left = secondsLeft(phaseEndsAt, timerNow, timerStart);
   const continueAt = mg.resolved_at ? Date.parse(mg.resolved_at) + 6000 : 0;
   const continueReady = !live && !!mg.resolved_at && now >= continueAt;
   const continueWait = Math.max(0, Math.ceil((continueAt - now) / 1000));
@@ -357,6 +359,18 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
 
         {!live && mg.kind === 'pong' && <PongRematch ref={pongRematchRef} ctx={ctx} mg={mg} continueReady={continueReady} continueWait={continueWait} anchorRef={anchorRef} onAnchorLayout={measure} onShortcutStateChange={setPongShortcut}/>}
 
+        {!live&&showDetails&&mg.kind==='math_guess'&&<Card style={{gap:12}}>
+          <Title size={18}>{translate('Cevap süreleri')}</Title>
+          <Muted>{translate('Sorunun başlangıcından itibaren geçen süre.')}</Muted>
+          {data.players.map(player=>{
+            const entry=entries.find(item=>item.player_id===player.id);
+            const seconds=mathGuessSeconds(entry,mg.starts_at);
+            return <View key={player.id} style={s.mathTimingRow}>
+              <View style={{flex:1,minWidth:0,gap:4}}><Text style={{color:colors.text,fontWeight:'600'}}>{player.nickname}</Text><Muted style={{fontSize:12}}>{entry?.guess_num!=null?format('Tahmin: {0}',entry.guess_num):translate('Yanıt yok')}</Muted></View>
+              <Text style={{color:colors.textSoft,fontSize:14}}>{seconds!==null?format('{0} sn',seconds.toFixed(2)):entry?.guess_num!=null?translate('Süre kaydı yok'): '—'}</Text>
+            </View>;
+          })}
+        </Card>}
         {live && mg.kind==='line_connect' && <Btn title={showDetails ? translate("Ayrıntıları gizle") : translate("Oyuncu durumunu gör")} tone="ghost" size="sm" onPress={()=>setShowDetails(value=>!value)}/>}
         {mg.kind === 'line_connect' && showDetails && <Card style={{gap:8}}>
           <Title size={18}>{live ? translate("Bitirme Süreleri · Yarış Devam Ediyor") : translate("Bitirme Sıralaması")}</Title>
@@ -394,6 +408,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
 
       </ScrollView>
       {live && mg.kind!=='pong' && <CountdownOverlay
+        now={now}
         until={mg.kind==='survivor_memory' && mg.starts_at ? new Date(Date.parse(mg.starts_at)-9000).toISOString() : mg.starts_at}
         paused={data.room.paused} pausedAt={data.room.paused_at}/>}
       </PlayArea>
@@ -1094,6 +1109,7 @@ function MathGuessGame({
 }
 
 const s = StyleSheet.create({
+  mathTimingRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:10,borderTopWidth:1,borderTopColor:colors.border},
   mathTaskBand:{backgroundColor:'transparent',padding:0,paddingBottom:4},
   mathGameCard:{gap:14,padding:14,borderRadius:18,borderColor:'#34364D'},
   mathQuestion:{gap:8},

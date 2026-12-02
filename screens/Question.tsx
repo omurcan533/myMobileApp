@@ -90,7 +90,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
     </Screen>;
   }
 
-  const left = secondsLeft(round.closes_at, now);
+  const left = secondsLeft(round.closes_at, now, round.opens_at);
   const total = round.opens_at && round.closes_at ? (Date.parse(round.closes_at) - Date.parse(round.opens_at)) / 1000 : 1;
   const lockedLeft = me.locked_until ? Math.max(0, (Date.parse(me.locked_until) - now) / 1000) : 0;
   const suggestions = data.answers.filter((a) => a.round_id === round.id && a.side === me.team_side && !a.is_final);
@@ -433,7 +433,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
             )
           }
         </ScrollView>
-        <CountdownOverlay until={round.opens_at} paused={room.paused} pausedAt={room.paused_at} />
+        <CountdownOverlay until={round.opens_at} now={now} paused={room.paused} pausedAt={room.paused_at} />
        </PlayArea>
       </KeyboardAvoidingView>
 

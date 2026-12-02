@@ -88,7 +88,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
  const [held,setHeld]=useState({up:false,down:false});
  const [choiceBusy,setChoiceBusy]=useState(false);
  const [clock,setClock]=useState(serverNow());
- const matchSeconds=Math.max(0,Math.ceil((Date.parse(socketTiming?.endsAt??data.room.phase_ends_at??'')-clock)/1000));
+ const timerStart=Date.parse(socketTiming?.startsAt??mg.starts_at??'');
+ const matchSeconds=Math.max(0,Math.ceil((Date.parse(socketTiming?.endsAt??data.room.phase_ends_at??'')-Math.max(clock,Number.isFinite(timerStart)?timerStart:clock))/1000));
  const [startedAt,setStartedAt]=useState<number|null>(null);
  const cheerChannel=useRef<ReturnType<typeof supabase.channel>|null>(null);
  const previousScores=useRef<{a:number;b:number}|null>(null);

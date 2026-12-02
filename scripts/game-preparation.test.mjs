@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { secondsLeft } from '../lib/selectors.ts';
+import { mathGuessSeconds } from '../lib/mathGuessTiming.ts';
 
 const source = ts.transpileModule(readFileSync(new URL('../components/GamePreparation.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -139,4 +141,46 @@ test('readiness can be undone from a visible secondary button',async()=>{
  const h=mount();const undo=button(h.render(),'Hazırlığımı geri al');
  assert.equal(undo.tone,'ghost');assert.equal(undo.disabled,false);
  press(undo);await flush();assert.deepEqual(h.writes,[false]);
+});
+
+test('the game clock holds the full duration throughout 3-2-1 and only consumes active time',()=>{
+ const start=Date.parse('2026-12-02T12:00:03Z');
+ const until=new Date(start).toISOString();
+ const end=new Date(start+30000).toISOString();
+ for(const offset of [-3000,-2000,-1000,-1,0])assert.equal(secondsLeft(end,start+offset,until),30);
+ assert.equal(secondsLeft(end,start+1000,until),29);
+ assert.equal(secondsLeft(end,start+35000,until),0);
+ assert.equal(secondsLeft(end,start+2500),27.5,'existing callers without a start keep their deadline behavior');
+});
+
+test('math details use recorded response timing and never invent times for missing or invalid entries',()=>{
+ const start='2026-12-02T12:00:03Z';
+ const entry={guess_num:384,created_at:'2026-12-02T12:00:05.250Z',reaction_ms:null};
+ assert.equal(mathGuessSeconds(entry,start),2.25);
+ assert.equal(mathGuessSeconds({...entry,reaction_ms:1750},start),1.75);
+ assert.equal(mathGuessSeconds({...entry,guess_num:0},start),2.25);
+ assert.equal(mathGuessSeconds({...entry,created_at:'invalid'},start),null);
+ assert.equal(mathGuessSeconds({...entry,created_at:'2026-12-02T12:00:02Z'},start),null);
+ assert.equal(mathGuessSeconds(undefined,start),null);
+ assert.equal(mathGuessSeconds({...entry,guess_num:null},start),null);
+});
+
+test('countdown overlay follows the parent clock even when its own polling tick is ahead',()=>{
+ const start=Date.parse('2026-12-02T12:00:03Z');
+ const compiled=ts.transpileModule(readFileSync(new URL('../components/CountdownOverlay.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const element=(type,props)=>({type,props});const exports={};
+ const modules={
+  'react/jsx-runtime':{jsx:element,jsxs:element},
+  'react-native':{View:'View',StyleSheet:{create:value=>value}},
+  '../hooks/useNow':{useNow:()=>start+100},
+  '../lib/i18n':{translate:value=>value},'../lib/theme':{colors:{}},'./ui':{Muted:'Muted',Text:'Text'},
+ };
+ vm.runInNewContext(compiled,{exports,require:name=>{assert.ok(name in modules,name);return modules[name];}});
+ const props={until:new Date(start).toISOString()};
+ const tree=exports.CountdownOverlay({...props,now:start-1});
+ assert.equal(nodes(tree).find(node=>node.type==='Text').props.children,1);
+ assert.equal(exports.CountdownOverlay({...props,now:start}),null);
+ assert.equal(exports.CountdownOverlay(props),null);
+ const paused=exports.CountdownOverlay({...props,now:start+1000,paused:true,pausedAt:new Date(start-1000).toISOString()});
+ assert.equal(nodes(paused).find(node=>node.type==='Text').props.children,1);
 });

@@ -4,14 +4,14 @@ import { translate } from '../lib/i18n';
 import { colors } from '../lib/theme';
 import { Muted, Text } from './ui';
 
-export function CountdownOverlay({ until, paused = false, pausedAt }: {
-  until: string | null; paused?: boolean; pausedAt?: string | null;
+export function CountdownOverlay({ until, paused = false, pausedAt, now: sharedNow }: {
+  until: string | null; paused?: boolean; pausedAt?: string | null; now?:number;
 }) {
   const now = useNow(100);
-  const remaining = until ? Math.ceil((Date.parse(until) - (paused && pausedAt ? Date.parse(pausedAt) : now)) / 1000) : 0;
+  const remaining = until ? Math.ceil((Date.parse(until) - (paused && pausedAt ? Date.parse(pausedAt) : sharedNow ?? now)) / 1000) : 0;
   if (remaining <= 0) return null;
-  return <View style={styles.overlay} accessibilityLiveRegion="polite">
-    <Text display style={styles.count}>{Math.min(3, remaining)}</Text>
+  return <View style={styles.overlay} accessibilityLiveRegion="polite" testID="pre-game-countdown">
+    <Text display style={styles.count} testID="pre-game-countdown-value">{Math.min(3, remaining)}</Text>
     <Muted style={{ textAlign: 'center' }}>{translate("Hazır ol. Süre geri sayımdan sonra başlayacak.")}</Muted>
   </View>;
 }

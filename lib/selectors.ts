@@ -24,8 +24,11 @@ export const totalQuestionsForRoom = (mode?: GameMode | null, fallbackCount = 0)
 export const effNow = (room: Room, now: number) =>
   room.paused && room.paused_at ? Date.parse(room.paused_at) : now;
 
-export const secondsLeft = (iso: string | null | undefined, now: number) =>
-  iso ? Math.max(0, (Date.parse(iso) - now) / 1000) : 0;
+export const secondsLeft = (iso: string | null | undefined, now: number, startsAt?: string | null) => {
+  const start = startsAt ? Date.parse(startsAt) : NaN;
+  const activeNow = Number.isFinite(start) ? Math.max(now, start) : now;
+  return iso ? Math.max(0, (Date.parse(iso) - activeNow) / 1000) : 0;
+};
 
 export const latestMinigame = (ms: Minigame[]): Minigame | undefined => ms[ms.length - 1];
 
