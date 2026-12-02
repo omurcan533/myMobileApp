@@ -1165,7 +1165,7 @@ export function Sheet({ visible, onClose, children, centered }: {
   );
 }
 
-export function RoomExitButton({ onExit }: { onExit: () => Promise<void> }) {
+export function RoomExitButton({ onExit, returnLabel = translate('Oyuna Dön') }: { onExit: () => Promise<void>; returnLabel?: string }) {
   const [visible, setVisible] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const openSafety = useRoomSafety();
@@ -1190,12 +1190,26 @@ export function RoomExitButton({ onExit }: { onExit: () => Promise<void> }) {
         accessibilityLabel={translate(openSafety ? 'Oyun Menüsü' : 'Odadan Ayrıl')}
         color={openSafety ? colors.text : colors.red} onPress={() => openSafety ? setMenuOpen(true) : setVisible(true)} />
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
-        <Title size={22}>{translate('Oyun Menüsü')}</Title>
-        <Btn title={translate('Güvenlik · Bildir / Engelle')} icon="shield-checkmark-outline" tone="ghost"
-          onPress={() => { setMenuOpen(false); openSafety?.(); }} />
-        <Btn title={translate('Odadan Ayrıl')} icon="exit-outline" tone="danger"
-          onPress={() => { setMenuOpen(false); setVisible(true); }} />
-        <Btn title={translate('Oyuna Dön')} tone="ghost" onPress={() => setMenuOpen(false)} />
+        <Title size={23} style={{textAlign:'center',paddingBottom:8}}>{translate('Oyun Menüsü')}</Title>
+        <View style={s.roomExitMenuGroup} testID="game-menu-options">
+          <Pressable accessibilityRole="button" accessibilityLabel={translate('Güvenlik · Bildir / Engelle')}
+            style={({pressed})=>[s.roomExitMenuRow,pressed&&{opacity:0.65}]} onPress={()=>{setMenuOpen(false);openSafety?.();}}>
+            <Ionicons name="shield-checkmark-outline" size={23} color={colors.textSoft}/>
+            <Text style={s.roomExitMenuLabel}>{translate('Güvenlik · Bildir / Engelle')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={returnLabel}
+            style={({pressed})=>[s.roomExitMenuRow,s.roomExitMenuDivider,pressed&&{opacity:0.65}]} onPress={()=>setMenuOpen(false)}>
+            <Ionicons name="arrow-back-outline" size={23} color={colors.textSoft}/>
+            <Text style={s.roomExitMenuLabel}>{returnLabel}</Text>
+          </Pressable>
+        </View>
+        <View style={[s.roomExitMenuGroup,{marginTop:8}]} testID="game-menu-exit">
+          <Pressable accessibilityRole="button" accessibilityLabel={translate('Odadan Ayrıl')}
+            style={({pressed})=>[s.roomExitMenuRow,pressed&&{opacity:0.65}]} onPress={()=>{setMenuOpen(false);setVisible(true);}}>
+            <Ionicons name="exit-outline" size={23} color="#E78396"/>
+            <Text style={[s.roomExitMenuLabel,{color:'#E78396'}]}>{translate('Odadan Ayrıl')}</Text>
+          </Pressable>
+        </View>
       </Sheet>
       <Sheet visible={visible} centered onClose={() => setVisible(false)}>
         <View style={{ gap: 14 }}>
@@ -1263,6 +1277,10 @@ export function useToast() {
 // Stiller
 // ============================================================================
 const s = StyleSheet.create({
+  roomExitMenuGroup:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',paddingHorizontal:16,overflow:'hidden'},
+  roomExitMenuRow:{minHeight:58,flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
+  roomExitMenuDivider:{borderTopWidth:1,borderTopColor:'#34364D'},
+  roomExitMenuLabel:{flex:1,minWidth:0,fontSize:15,lineHeight:22,color:colors.text},
   btn: {
     borderRadius: 16,
     alignItems: 'center',

@@ -87,7 +87,7 @@ function AwardStage({awards,players,closing,onFinish,onExit}:{awards:CeremonyAwa
   <View style={{flexDirection:'row',gap:12,alignItems:'center',paddingBottom:12}}>
    <Title size={22} style={{flex:1}}>{translate('Ödül töreni')}</Title>
    <Btn size="sm" tone="ghost" title={translate('Atla')} onPress={onFinish}/>
-   <RoomExitButton onExit={onExit}/>
+   <RoomExitButton onExit={onExit} returnLabel={translate('Sonuçlara dön')}/>
   </View>
   <View style={{flexDirection:'row',gap:5}}>{Array.from({length:total},(_,i)=><View key={i} style={{flex:1,height:4,borderRadius:3,backgroundColor:i<=step?color:colors.border}}/>)}</View>
   <View style={{flex:1,minHeight:0,justifyContent:'center',gap:tight?7:12,alignItems:'center',paddingHorizontal:8}}
@@ -184,7 +184,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
       <Screen>
         <View style={s.center}>
           <View style={{ alignSelf: 'flex-end', width: '100%', alignItems: 'flex-end' }}>
-            <RoomExitButton onExit={exitRoom} />
+            <RoomExitButton onExit={exitRoom} returnLabel={translate('Sonuçlara dön')} />
           </View>
           <Float amount={8}>
             <View style={s.bigIcon}><Ionicons name="flag" size={42} color={colors.gold} /></View>
@@ -203,7 +203,7 @@ export function ResultsScreen({ ctx, onEnter }: { ctx: Ctx; onEnter: (roomId: st
   return <Screen>
     <View style={s.header}>
       <Title size={30}>{translate('Sonuçlar')}</Title>
-      <RoomExitButton onExit={exitRoom}/>
+      <RoomExitButton onExit={exitRoom} returnLabel={translate('Sonuçlara dön')}/>
     </View>
     <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
       <OutcomeCard testID="match-outcome" mySide={me.team_side} winner={champ}
