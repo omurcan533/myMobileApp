@@ -465,15 +465,13 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
     <Muted>{loc('Senin seçimin:','Your choice:')} {state?.modeVotes?.[me.id]==='solo'?loc('1 kişi','1 player'):state?.modeVotes?.[me.id]==='duo'?loc('2 kişi','2 players'):loc('Henüz yok','Not chosen yet')}</Muted>
    </View>;
  if(setupOnly)return <View style={{gap:18}}>
-  <View style={styles.setupCard} testID="pong-direction-card">
+  <View style={styles.setupCard} testID="pong-setup-card">
+  <View style={{gap:10}} testID="pong-direction-card">
    <View style={styles.setupHeading}>
-    <Ionicons name="sync-outline" size={27} color={colors.textSoft}/>
-    <View style={{flex:1,minWidth:0,gap:7}}>
      <Title size={18}>{loc('Oyun yönü','Board direction')}</Title>
-     {!me.is_host&&<Muted>{rotated?loc('Çubuklar üstte / altta','Paddles at the top / bottom'):loc('Çubuklar solda / sağda','Paddles on the left / right')}</Muted>}
-     <Muted style={styles.setupNote}>{loc('Kurucu yönü değiştirdiğinde herkes yeniden hazır olur.','Everyone must ready again if the host changes the board direction.')}</Muted>
-    </View>
+     {!me.is_host&&<Muted style={{flexShrink:1,fontSize:13,lineHeight:20}}>{rotated?loc('Çubuklar üstte / altta','Paddles at the top / bottom'):loc('Çubuklar solda / sağda','Paddles on the left / right')}</Muted>}
    </View>
+   <Muted style={styles.setupNote}>{loc('Kurucu yönü değiştirdiğinde herkes yeniden hazır olur.','Everyone must ready again if the host changes the board direction.')}</Muted>
    {me.is_host?<View style={{gap:8}}>{(['classic','rotated'] as const).map(value=><Btn key={value}
     title={value==='classic'?loc('Çubuklar solda / sağda','Paddles on the left / right'):loc('Çubuklar üstte / altta','Paddles at the top / bottom')}
     tone={orientation===value?'success':'ghost'} disabled={choiceBusy} onPress={async()=>{
@@ -481,7 +479,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
       try{await api.setPongOrientation(mg.id,value);}catch(e){setControlError((e as Error).message);}finally{setChoiceBusy(false);}
     }}/>)}</View>:null}
   </View>
-  <View style={styles.setupCard} testID="pong-controls-card">
+  <View style={styles.setupControlsSection} testID="pong-controls-card">
    <Title size={18}>{loc('Senin düğme düzenin','Your button layout')}</Title>
    <View style={styles.setupSegments}>{(['row','column'] as const).map(layout=><Pressable key={layout} accessibilityRole="button" accessibilityState={{selected:controls.layout===layout,disabled:!controlsLoaded}} aria-selected={controls.layout===layout} disabled={!controlsLoaded} style={({pressed})=>[styles.setupSegment,controls.layout===layout&&styles.setupSegmentActive,(pressed||!controlsLoaded)&&{opacity:0.6}]} onPress={()=>changeControls({...controls,layout})}>
     <Text style={styles.setupSegmentText}>{layout==='row'?loc('Yan yana','Side by side'):loc('Alt alta','Stacked')}</Text>
@@ -493,6 +491,7 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
     </Pressable>
    </View>
    {preferencesError&&<Muted>{loc('Düğme düzeni bu cihazda kaydedilemedi.','The button layout could not be saved on this device.')}</Muted>}
+  </View>
   </View>
   {modeChooser}{controlError&&<Muted style={styles.error}>{controlError}</Muted>}
  </View>;
@@ -594,7 +593,8 @@ function PongMatch({ctx,mg,live,setupOnly=false,startRequested=false,onControlHo
 }
 const styles=StyleSheet.create({
  setupCard:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',padding:16,gap:16},
- setupHeading:{flexDirection:'row',alignItems:'center',gap:14},
+ setupHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'},
+ setupControlsSection:{gap:16,paddingTop:16,borderTopWidth:1,borderTopColor:'#34364D'},
  setupNote:{fontSize:12,lineHeight:18},
  setupSegments:{flexDirection:'row',borderRadius:12,borderWidth:1,borderColor:'#44425E',overflow:'hidden'},
  setupSegment:{flex:1,minHeight:44,paddingHorizontal:8,paddingVertical:10,justifyContent:'center',alignItems:'center'},
