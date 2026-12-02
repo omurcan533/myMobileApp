@@ -31,6 +31,7 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
   const players = ctx.data.players.filter(player => player.team_side !== null && !player.is_bot);
   const waiting = players.filter(player => !ready.readyIds.includes(player.id));
   const allReady = players.length > 0 && waiting.length === 0;
+  const readyCount = players.length - waiting.length;
   const minigame = ctx.data.minigames.find(game => stageKey === 'minigame:' + game.id);
   const start = async () => {
     if (busy || disabled || !allReady || ctx.data.room.paused) return;
@@ -55,21 +56,35 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
     </ScrollView>
     <View style={styles.footer}>
       {ctx.data.room.paused && <Muted style={{textAlign:'center'}}>{translate("Oyun duraklatıldı. Kaptan menüden devam ettirebilir.")}</Muted>}
-      <Text accessibilityLiveRegion="polite" style={styles.readiness}>
+      <View style={styles.statusCard} testID="readiness-status-card">
+       <View style={styles.statusHeading}>
+        <Ionicons name="people-outline" size={28} color={colors.violet}/>
+        <View style={{flex:1,minWidth:0,gap:5}}>
+         <Text accessibilityLiveRegion="polite" style={styles.readiness}>
         {ready.loading ? translate("Hazırlık durumu yükleniyor…") : format("{0}/{1} oyuncu hazır", players.length - waiting.length, players.length)}
       </Text>
-      {waiting.length > 0 && ready.mineReady && <Muted style={{ textAlign: 'center' }}>
+      {waiting.length > 0 && ready.mineReady && <Muted style={styles.waitingNames}>
         {format("Beklenen: {0}", waiting.map(player => player.nickname).join(', '))}
       </Muted>}
+        </View>
+       </View>
+       <View accessibilityRole="progressbar" accessibilityLabel={translate('Hazırlık durumu')} accessibilityValue={ready.loading?undefined:{min:0,max:players.length,now:readyCount}} aria-valuemin={ready.loading?undefined:0} aria-valuemax={ready.loading?undefined:players.length} aria-valuenow={ready.loading?undefined:readyCount} style={styles.progressTrack}>
+        <View style={[styles.progressFill,{width:`${!ready.loading&&players.length?readyCount/players.length*100:0}%`}]}/>
+       </View>
+       {!ready.loading&&ready.mineReady&&(!ctx.me.is_host||!allReady)&&<View style={styles.waitingStatus}>
+        <Ionicons name="time-outline" size={20} color={colors.muted}/>
+        <Muted style={{flex:1,minWidth:0,fontSize:13,lineHeight:20}}>{ctx.me.is_host?translate('Diğer oyuncular bekleniyor…'):allReady?translate('Herkes hazır. Kurucu başlatacak.'):translate('Hazırsın. Diğer oyuncular hazırlanıyor.')}</Muted>
+       </View>}
+      </View>
       {!!ready.error && <Text accessibilityRole="alert" style={styles.error}>{ready.error}</Text>}
       {!!startError && <Text accessibilityRole="alert" style={styles.error}>{startError}</Text>}
       {ready.loading && ready.error ? <Btn title={translate("Yeniden yükle")} onPress={() => { void ready.refresh(); }} /> :
         !ready.mineReady ? <Btn title={translate("Hazırım")} tone="success" loading={ready.saving}
           disabled={ready.loading || disabled || ctx.data.room.paused} onPress={() => { void ready.setReady(true); }} /> :
-        ctx.me.is_host ? <Btn title={allReady ? translate("Herkes hazır · Başlat") : translate("Diğer oyuncular bekleniyor…")}
+        ctx.me.is_host && allReady ? <Btn title={translate("Herkes hazır · Başlat")}
           tone="success" loading={busy} disabled={!allReady || disabled || ctx.data.room.paused} onPress={() => { void start(); }} /> :
-        <Muted style={{ textAlign: 'center' }}>{allReady ? translate("Herkes hazır. Kurucu başlatacak.") : translate("Hazırsın. Diğer oyuncular hazırlanıyor.")}</Muted>}
-      {ready.mineReady && <Btn title={translate("Hazırlığımı geri al")} tone="ghost" size="sm" icon="arrow-undo-outline"
+        null}
+      {ready.mineReady && <Btn title={translate("Hazırlığımı geri al")} tone="ghost" size="md" icon="arrow-undo-outline"
         disabled={ready.saving || busy} loading={ready.saving} style={{backgroundColor:colors.surface2,borderColor:colors.borderLight}}
         onPress={() => { void ready.setReady(false); }}/>}
     </View>
@@ -93,6 +108,12 @@ const styles = StyleSheet.create({
   content: { gap: 20, paddingBottom: 16 },
   task: { color: colors.textSoft, fontSize: 21, lineHeight: 29 },
   footer: { gap: 8, paddingVertical: 8 },
-  readiness: { color: colors.muted, fontSize: 13, textAlign: 'center' },
+  statusCard:{borderRadius:18,borderWidth:1,borderColor:'#34364D',backgroundColor:'#1B1E33',padding:16,gap:14},
+  statusHeading:{flexDirection:'row',alignItems:'center',gap:13},
+  readiness: { color: colors.text, fontSize: 16,lineHeight:23,fontWeight:'700' },
+  waitingNames:{fontSize:13,lineHeight:20},
+  progressTrack:{height:5,borderRadius:3,backgroundColor:'#34364D',overflow:'hidden'},
+  progressFill:{height:'100%',borderRadius:3,backgroundColor:colors.violet},
+  waitingStatus:{flexDirection:'row',alignItems:'center',gap:10,paddingTop:12,borderTopWidth:1,borderTopColor:'#34364D'},
   error: { color: colors.red, fontSize: 13, textAlign: 'center' },
 });

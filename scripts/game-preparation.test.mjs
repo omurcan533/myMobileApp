@@ -83,9 +83,12 @@ function mount({ host = true, paused = false, readyIds = ['alice'], loading = fa
 
 test('host waits for every seated human, then starts once everybody is ready', async () => {
   const h = mount();
-  const waiting = button(h.render(), 'Diğer oyuncular bekleniyor…');
-  assert.equal(waiting.disabled, true);
-  waiting.onPress(); // The handler also guards a stale enabled control.
+  const tree = h.render();
+  assert.ok(nodes(tree).some(node=>node.props?.children==='Diğer oyuncular bekleniyor…'));
+  assert.equal(nodes(tree).some(node=>node.type==='Btn'&&/Başlat|bekleniyor/.test(node.props.title)),false);
+  const progress=nodes(tree).find(node=>node.props?.accessibilityRole==='progressbar');
+  assert.equal(progress.props.accessibilityValue.now,1);
+  assert.equal(progress.props.accessibilityValue.max,2); // Bots and spectators are excluded.
   await flush();
   assert.equal(h.starts, 0);
   h.ready.readyIds = ['alice', 'bob'];
