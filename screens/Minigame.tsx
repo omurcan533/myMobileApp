@@ -379,7 +379,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
         </LineConnectDetails>}
 
         {/* Katılım Durumu */}
-        {live && mg.kind !== 'pong' && <View style={s.progressWrap}>
+        {live && mg.kind !== 'pong' && mg.kind !== 'tug_of_war' && <View style={s.progressWrap}>
           <View style={s.progressHead}>
             <Eyebrow icon="people" color={colors.muted}>{translate("Tamamlayan")}</Eyebrow>
             <Text display style={s.statusText}>{entries.length} / {total}</Text>
