@@ -1,5 +1,9 @@
 // English counterparts for authored UI copy. Never apply this dictionary to player-entered text.
 export const ENGLISH_COPY: Record<string, string> = {
+  "Bu turda tamamlayan olmadı.": "No one finished this round.",
+  "İnceleme görünümü": "Review mode",
+  "Zorluk: {0}": "Difficulty: {0}",
+
   "Tasarımın favorisi": "Design favorite",
   "Arkadaşların gelince başlayın.": "Start when your friends arrive.",
   "Oda kodu": "Room code",

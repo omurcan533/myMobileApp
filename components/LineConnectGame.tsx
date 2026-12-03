@@ -28,8 +28,8 @@ const complete=(paths:Point[][],board:LineBoard)=>paths.every((p,i)=>p.length>=2
  (dist(p[0],board.pairs[i][0])<1&&dist(p[p.length-1],board.pairs[i][1])<1||
  dist(p[0],board.pairs[i][1])<1&&dist(p[p.length-1],board.pairs[i][0])<1));
 
-export function LineConnectGame({onWin,disabled=false,board:given,onDrawingChange}:{
- onWin?:(paths:Point[][])=>void|Promise<void>;disabled?:boolean;board?:LineBoard|null;onDrawingChange?:(drawing:boolean)=>void;
+export function LineConnectGame({onWin,disabled=false,review=false,board:given,onDrawingChange}:{
+ onWin?:(paths:Point[][])=>void|Promise<void>;disabled?:boolean;review?:boolean;board?:LineBoard|null;onDrawingChange?:(drawing:boolean)=>void;
 }) {
  const area=usePlaySize();
  const boardSize=Math.max(150,Math.min(390,area.width-32,area.height-160));
@@ -42,13 +42,13 @@ export function LineConnectGame({onWin,disabled=false,board:given,onDrawingChang
  const activeRef=useRef<number|null>(null);
  const completedRef=useRef(false);
  const widthRef=useRef(0);
- const disabledRef=useRef(disabled);
+ const disabledRef=useRef(disabled||review);
  const boardRef=useRef(board);
  const winRef=useRef(onWin);
  const lastTouch=useRef<Point|null>(null);
  const drawing=useRef(false);
  
- useEffect(()=>{widthRef.current=boardWidth;disabledRef.current=disabled;boardRef.current=board;winRef.current=onWin;},[boardWidth,disabled,board,onWin]);
+ useEffect(()=>{widthRef.current=boardWidth;disabledRef.current=disabled||review;boardRef.current=board;winRef.current=onWin;},[boardWidth,disabled,review,board,onWin]);
 
  const commit=useCallback((next:Point[][])=>{
   pathsRef.current=next;setPaths(next);
@@ -159,11 +159,11 @@ export function LineConnectGame({onWin,disabled=false,board:given,onDrawingChang
   onPanResponderTerminationRequest:()=>false,
  })),0);return()=>clearTimeout(task);},[start,move,endTouch,onDrawingChange]);
  const reset=()=>{const fresh=board.pairs.map(()=>[] as Point[]);pathsRef.current=fresh;setPaths(fresh);activeRef.current=null;setActive(null);completedRef.current=false;setCompleted(false);endTouch();};
- return <Card style={{gap:area.active?6:12,padding:area.active?10:16}}>
+ return <Card style={[{gap:area.active?6:12,padding:area.active?10:16},review&&{backgroundColor:'transparent',borderWidth:0,padding:6}]}>
   <Title size={area.active?18:22}>{translate("Çizgi Birleştirme · Bölüm")} {board.level}</Title>
-  <Muted>{board.difficulty ? format("Zorluk: {0} · ", board.difficulty) : ''}{paths.filter((p,i)=>p.length>=2&&dist(p[p.length-1],board.pairs[i][0])<1||p.length>=2&&dist(p[p.length-1],board.pairs[i][1])<1).length}  {translate("/ 6 renk tamamlandı")}</Muted>
-  {!area.active&&<Muted>{translate("6 renkli nokta çiftini boş alanda birleştir. Çizgiler birbirini kesemez ve başka renkteki noktalardan geçemez. Parmağını sürükle; gerekirse bir renge yeniden başla.")}</Muted>}
-  <View {...(pan?.panHandlers??{})} onLayout={e=>setBoardWidth(e.nativeEvent.layout.width)} style={[styles.board,area.active&&{width:boardSize}]}>
+  {review?<><Muted>{board.difficulty ? format('Zorluk: {0}',board.difficulty):''}</Muted><Muted>{translate('İnceleme görünümü')}</Muted></>:<Muted>{board.difficulty ? format("Zorluk: {0} · ", board.difficulty) : ''}{paths.filter((p,i)=>p.length>=2&&dist(p[p.length-1],board.pairs[i][0])<1||p.length>=2&&dist(p[p.length-1],board.pairs[i][1])<1).length}  {translate("/ 6 renk tamamlandı")}</Muted>}
+  {!review&&!area.active&&<Muted>{translate("6 renkli nokta çiftini boş alanda birleştir. Çizgiler birbirini kesemez ve başka renkteki noktalardan geçemez. Parmağını sürükle; gerekirse bir renge yeniden başla.")}</Muted>}
+  <View {...(!review?pan?.panHandlers??{}:{})} onLayout={e=>setBoardWidth(e.nativeEvent.layout.width)} style={[styles.board,area.active&&{width:boardSize},review&&{touchAction:'auto'} as ViewStyle]}>
    <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 1000 1000">
     {paths.map((path,i)=>path.length>1?<Polyline key={i} points={path.map(p=>p.join(',')).join(' ')} fill="none" stroke={COLORS[i]} strokeWidth={24} strokeLinecap="round" strokeLinejoin="round"/>:null)}
     {board.pairs.map((pair,i)=>pair.map((p,j)=><React.Fragment key={i+'-'+j}>
@@ -172,8 +172,8 @@ export function LineConnectGame({onWin,disabled=false,board:given,onDrawingChang
     </React.Fragment>))}
    </Svg>
   </View>
-  <Muted>{completed?translate("Tebrikler, tüm renkler birleşti!"):active===null?translate("Bir renkli noktaya dokunup sürükle."):translate("Çizgiyi sürükleyerek tamamla. Başka bir renge dokunarak değiştirebilirsin.")}</Muted>
-  <Btn size="sm" title={translate("Sıfırla")} tone="ghost" icon="refresh" onPress={reset}/>
+  {!review&&<><Muted>{completed?translate("Tebrikler, tüm renkler birleşti!"):active===null?translate("Bir renkli noktaya dokunup sürükle."):translate("Çizgiyi sürükleyerek tamamla. Başka bir renge dokunarak değiştirebilirsin.")}</Muted>
+  <Btn size="sm" title={translate("Sıfırla")} tone="ghost" icon="refresh" onPress={reset}/></>}
  </Card>;
 }
 const styles=StyleSheet.create({board:{width:'100%',maxWidth:390,aspectRatio:1,alignSelf:'center',borderRadius:16,overflow:'hidden',backgroundColor:'#0C1930',borderWidth:1,borderColor:'#36415A',...({touchAction:'none'} as unknown as ViewStyle)}});

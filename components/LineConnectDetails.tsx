@@ -9,6 +9,7 @@ import {Avatar,Muted,Text,Title} from './ui';
 
 export function LineConnectDetails({ctx,entries,live,children}:{ctx:Ctx;entries:MinigameEntry[];live:boolean;children?:ReactNode}){
  const [boardOpen,setBoardOpen]=useState(false);
+ const [rulesOpen,setRulesOpen]=useState(false);
  const rows=ctx.data.players.map(player=>{
   const value=entries.find(entry=>entry.player_id===player.id)?.reaction_ms;
   return {player,time:typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null};
@@ -26,15 +27,19 @@ export function LineConnectDetails({ctx,entries,live,children}:{ctx:Ctx;entries:
   </View>;
  };
  return <View style={{gap:14}} testID="line-connect-details">
-  {!live&&<View style={styles.card} testID="line-fastest-card">
+  {!live&&leaders.length>0&&<View style={styles.card} testID="line-fastest-card">
    <View style={styles.heading}><Ionicons name="stopwatch-outline" size={23} color={colors.textSoft}/><Title size={18} style={{flex:1}}>{translate(leaders.length>1?'En hızlı oyuncular':'En hızlı oyuncu')}</Title></View>
    {leaders.length?leaders.map(row=>renderRow(row,true)):<Muted>{translate('Tamamlayan oyuncu yok.')}</Muted>}
   </View>}
-  {!!others.length&&<View style={styles.card}><Title size={18}>{translate(live?'Bitirme Süreleri · Yarış Devam Ediyor':leaders.length?'Diğer oyuncular':'Bitirme Sıralaması')}</Title>{others.map(row=>renderRow(row))}</View>}
+  {!!others.length&&<View style={styles.card}><Title size={18}>{translate(live?'Bitirme Süreleri · Yarış Devam Ediyor':leaders.length?'Diğer oyuncular':'Bu turda tamamlayan olmadı.')}</Title>{others.map(row=>renderRow(row))}</View>}
   {live&&entries.some(entry=>entry.player_id===ctx.me.id)&&<Muted>{translate('Süren kaydedildi. Herkes tamamlayınca veya 30 saniye dolunca sonuçlar açılır.')}</Muted>}
   {!live&&children&&<View style={styles.boardCard}>
    <Pressable accessibilityRole="button" accessibilityLabel={translate('Oyun alanı')} accessibilityState={{expanded:boardOpen}} aria-expanded={boardOpen} style={({pressed})=>[styles.boardHeading,pressed&&{opacity:0.65}]} onPress={()=>setBoardOpen(value=>!value)}><Ionicons name="grid-outline" size={22} color={colors.textSoft}/><Title size={18} style={{flex:1}}>{translate('Oyun alanı')}</Title><Ionicons name={boardOpen?'chevron-up':'chevron-down'} size={18} color={colors.muted}/></Pressable>
    {boardOpen&&<View style={{padding:8,paddingTop:0}}>{children}</View>}
+  </View>}
+  {!live&&<View style={styles.boardCard}>
+   <Pressable accessibilityRole="button" accessibilityLabel={translate('Oyun kuralları')} accessibilityState={{expanded:rulesOpen}} aria-expanded={rulesOpen} style={({pressed})=>[styles.boardHeading,pressed&&{opacity:0.65}]} onPress={()=>setRulesOpen(value=>!value)}><Ionicons name="list-outline" size={22} color={colors.textSoft}/><Title size={18} style={{flex:1}}>{translate('Oyun kuralları')}</Title><Ionicons name={rulesOpen?'chevron-up':'chevron-down'} size={18} color={colors.muted}/></Pressable>
+   {rulesOpen&&<Muted style={{paddingHorizontal:14,paddingBottom:14}}>{translate('6 renkli nokta çiftini boş alanda birleştir. Çizgiler birbirini kesemez ve başka renkteki noktalardan geçemez. Parmağını sürükle; gerekirse bir renge yeniden başla.')}</Muted>}
   </View>}
  </View>;
 }
