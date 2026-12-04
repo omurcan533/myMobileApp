@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/brand/android-monochrome-v1.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.omurcan533.ucubeatolyesi"
+      "package": "com.omurcan533.ucubeatolyesi",
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/brand/favicon-v1.png",
@@ -28,7 +31,15 @@
       }
     },
     "plugins": [
-      ["expo-audio", {"microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false, "enableBackgroundRecording": false}],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
       "expo-status-bar",
       "expo-font",
       [
@@ -47,11 +58,18 @@
           "resizeMode": "contain",
           "backgroundColor": "#050A14"
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "baseUrl": "/myMobileApp"
     },
-    "scheme": "ucubeatolyesi"
+    "scheme": "ucubeatolyesi",
+    "extra": {
+      "eas": {
+        "projectId": "784114f1-19da-4645-8a15-a98b593fc61d"
+      }
+    },
+    "owner": "omurcanns"
   }
 }
