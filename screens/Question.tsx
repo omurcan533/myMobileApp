@@ -31,8 +31,8 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   useLanguage();
   const { data, me, catalog } = ctx;
   const { room } = data;
-  const now = effNow(room, useNow());
   const round = useMemo(() => currentRound(data.rounds), [data.rounds]);
+  const now = effNow(room, useNow(250,null,round?.status==='open'&&!!round.opens_at&&!room.paused));
   const {anchorRef,viewportRef,measure}=useNextShortcut(me.is_host&&round?.status==='resolved',round?.id);
   const advancing=useRef<string|null>(null);
   const [areaHeight,setAreaHeight]=useState(500);

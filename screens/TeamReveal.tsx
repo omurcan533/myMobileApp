@@ -816,9 +816,12 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
   };
 
   useEffect(() => {
+    const endAt=startedAt+Math.max(10000,PLAYER_START_MS+ctx.data.players.length*PLAYER_INTERVAL_MS+STAGE_REVEAL_MS+STAGE_SHAKE_MS+STAGE_FLIGHT_MS);
+    if(Date.now()>=endAt)return;
     const timer = setInterval(() => setClock(Date.now()), 80);
-    return () => clearInterval(timer);
-  }, []);
+    const stop=setTimeout(()=>{setClock(Date.now());clearInterval(timer);},Math.max(0,endAt-Date.now()));
+    return () => {clearInterval(timer);clearTimeout(stop);};
+  }, [startedAt,ctx.data.players.length]);
 
   const players = [...ctx.data.players].sort((a, b) => a.joined_at.localeCompare(b.joined_at) || a.id.localeCompare(b.id));
   const playersBySide = {

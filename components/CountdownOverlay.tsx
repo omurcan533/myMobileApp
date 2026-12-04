@@ -7,7 +7,7 @@ import { Muted, Text } from './ui';
 export function CountdownOverlay({ until, paused = false, pausedAt, now: sharedNow }: {
   until: string | null; paused?: boolean; pausedAt?: string | null; now?:number;
 }) {
-  const now = useNow(100);
+  const now = useNow(100,null,sharedNow===undefined);
   const remaining = until ? Math.ceil((Date.parse(until) - (paused && pausedAt ? Date.parse(pausedAt) : sharedNow ?? now)) / 1000) : 0;
   if (remaining <= 0) return null;
   return <View style={styles.overlay} accessibilityLiveRegion="polite" testID="pre-game-countdown">

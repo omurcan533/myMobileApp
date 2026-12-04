@@ -28,7 +28,7 @@ jobs:
           npm run store:check
           node --test scripts/native-sound.test.mjs
       - name: Room reconnect regression tests
-        run: node --experimental-strip-types --test scripts/room-reconnect.test.mjs scripts/server-time.test.mjs scripts/coalesced-task.test.mjs
+        run: node --experimental-strip-types --test scripts/room-reconnect.test.mjs scripts/server-time.test.mjs scripts/coalesced-task.test.mjs scripts/performance-timers.test.mjs
       - name: Gameplay regression tests
         run: node --experimental-strip-types --test scripts/gameplay-ui.test.mjs scripts/gameplay-database.test.mjs scripts/pong-timeline.test.mjs scripts/line-quick-results.test.mjs scripts/selectable-memory.test.mjs scripts/rematch-database.test.mjs
       - name: Shared readiness and preparation tests

@@ -50,13 +50,19 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const pongRematchRef=useRef<PongRematchHandle>(null);
   const {anchorRef,viewportRef,measure,show:showShortcut}=useNextShortcut(me.is_host&&originalMg?.status==='done'&&(originalMg.kind!=='pong'||(pongShortcut?.id===originalMg.id&&pongShortcut.available&&!originalMg.rematch_approved_at)),originalMg?.id);
   const advancing=useRef<string|null>(null);
-  const now = useNow(originalMg?.kind === 'pong' || originalMg?.kind === 'survivor_memory' ? 1000 : 100);
+  // Pong keeps its existing clocks. Other games only need a fast parent clock
+  // while the shared start countdown is visible; local game mechanics own theirs.
+  const isPong=originalMg?.kind==='pong';
+  const startMs=originalMg?.starts_at?Date.parse(originalMg.starts_at):0;
+  const countingIn=!!startMs&&serverNow()<startMs;
+  const now = useNow(isPong || originalMg?.kind === 'survivor_memory' ? 1000 : countingIn ? 100 : 250,
+    null,isPong||originalMg?.status==='live'&&!!startMs&&!data.room.paused);
   const mg = originalMg;
   const [showDetails,setShowDetails]=useState(false);
   const [friendQuizOpen,setFriendQuizOpen]=useState(false);
   const [pongHolding, setPongHolding] = useState(false);
   const [pongClockOffset,setPongClockOffset]=useState<number|null>(null);
-  const pongNow=useNow(1000,pongClockOffset);
+  const pongNow=useNow(1000,pongClockOffset,isPong);
   const [pongTiming,setPongTiming]=useState<PongTiming|null>(null);
   const [pongStartRequested,setPongStartRequested]=useState(false);
   const [lineDrawing, setLineDrawing] = useState(false);

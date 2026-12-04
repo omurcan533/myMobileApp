@@ -1,7 +1,7 @@
 import { translate } from '../lib/i18n';
-import React,{useCallback,useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {Keyboard,KeyboardAvoidingView,Platform,ScrollView,View,TextInput,Modal,Pressable} from 'react-native';
+import {AppState,Keyboard,KeyboardAvoidingView,Platform,ScrollView,View,TextInput,Modal,Pressable} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {api} from '../lib/api';
 // Gizli görevler geçici olarak kapalı; yeniden açmak için ilgili blokları etkinleştir.
@@ -65,11 +65,14 @@ useEffect(()=>{
 const finishMission=async(status:'done'|'skipped')=>{setMissionBusy(true);try{await api.partySecretMissionFinish(roomId,status);await refreshMission();}catch(e){setError((e as Error).message);}finally{setMissionBusy(false);}};
 */
 
-const [tick,setTick]=useState(0);
-useEffect(()=>{const t=setInterval(()=>setTick(Date.now()),1000);return()=>clearInterval(t);},[]);
+const [tick,setTick]=useState(Date.now);
 const [event,setEvent]=useState<any>(null),[showMenu,setShowMenu]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[age,setAge]=useState<Record<string,string>>({}),[winner,setWinner]=useState<string|null>(null);
-const refresh=useCallback(async()=>{try{const e=await api.partyEventCurrent(roomId);setEvent(e);if(!e)setWinner(null);}catch{}},[roomId]);
-useEffect(()=>{const first=setTimeout(()=>{void refresh();},0);const t=setInterval(()=>{void refresh();},2500);return()=>{clearTimeout(first);clearInterval(t);};},[refresh]);
+const scope=useRef({roomId,active:true,pending:false,queued:false});
+useEffect(()=>{const current={roomId,active:true,pending:false,queued:false};scope.current=current;return()=>{current.active=false;};},[roomId]);
+const refresh=useCallback(async()=>{const current=scope.current;if(!current.active||current.roomId!==roomId)return;if(current.pending){current.queued=true;return;}current.pending=true;try{do{current.queued=false;try{const e=await api.partyEventCurrent(roomId);if(!current.active)return;setEvent((old:any)=>JSON.stringify(old)===JSON.stringify(e)?old:e);if(!e)setWinner(null);}catch{}}while(current.active&&current.queued);}finally{current.pending=false;}},[roomId]);
+const hasEvent=!!event;
+useEffect(()=>{const first=setTimeout(()=>{void refresh();},0);const t=setInterval(()=>{if(AppState.currentState===null||AppState.currentState==='active')void refresh();},hasEvent?2500:5000);const listener=AppState.addEventListener('change',state=>{if(state==='active')void refresh();});return()=>{clearTimeout(first);clearInterval(t);listener.remove();};},[refresh,hasEvent]);
+useEffect(()=>{if(event?.kind!=='eye_duel')return;const first=setTimeout(()=>setTick(Date.now()),0);const t=setInterval(()=>setTick(Date.now()),1000);return()=>{clearTimeout(first);clearInterval(t);};},[event?.id,event?.kind]);
 const run=async(fn:()=>Promise<any>)=>{setBusy(true);setError('');try{await fn();await refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
 const start=(kind:string)=>run(async()=>{
 // Ucube Mahkemesi başlatma akışı şimdilik devre dışı:
