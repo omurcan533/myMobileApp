@@ -1,6 +1,6 @@
 # Bildirim inceleme ve müdahale
 
-Sorumlu: uygulamanın geliştiricisi / Supabase proje sahibi. Destek ve itiraz adresi: yilmazomurcan@gmail.com.
+Sorumlu: uygulamanın geliştiricisi / Supabase proje sahibi. Destek ve itiraz adresi: yilmazomurcan4125@gmail.com.
 
 Bu özellik otomatik bir moderatör veya e-posta gönderme sistemi değildir. Uygulama yayındayken aşağıdaki özel kuyruk düzenli olarak (başlangıçta her gün) kontrol edilmeli. İnceleme sorumluluğu ve çalışma sıklığı yayın öncesinde geliştirici tarafından üstlenilmelidir. Kullanıcıya belirli bir yanıt süresi vaat edilmez.
 

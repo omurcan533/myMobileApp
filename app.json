@@ -28,6 +28,7 @@
       }
     },
     "plugins": [
+      ["expo-audio", {"microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false, "enableBackgroundRecording": false}],
       "expo-status-bar",
       "expo-font",
       [

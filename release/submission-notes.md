@@ -1,5 +1,7 @@
 # Mağaza gönderim paketi — 3 Kasım 2026
 
+4 Aralık güncellemesi: güncel yönerge ve gerçek engeller [account-independent-preparation.tr.md](account-independent-preparation.tr.md) içinde. Aşağıdaki ilk taslakta eksik görünen hesap silme ve topluluk güvenliği kodları daha sonra tamamlandı; bunlar halen gerçek cihaz QA gerektirir. Xcode/iPhone üzerindeki eski testler tüm son sürümün test edildiği anlamına gelmez. İlk sürüm hedef kitlesi 13 yaş ve üzeridir; yeni destek adresi yilmazomurcan4125@gmail.com. İçerik/yaş derecesi ve veri beyanı anketleri doldurulmadan bu taslak mağazaya gönderilmez.
+
 Durum: metinler hazır; henüz mağaza paneline gönderilmedi. Gerçek cihaz QA ve yayın engelleri tamamlanmadan incelemeye sunulmaz.
 
 ## Metinler
@@ -33,7 +35,7 @@ Gerçek ekran içeriği kullanılmalı. Önceki 390×844 web QA görselleri mağ
 
 - Xcode/CocoaPods kurulumu, fiziksel iPhone imzalama ve test; Android cihaz testi.
 - Apple Developer / Play Console hesapları ve imzalı dağıtım sürümleri.
-- Geliştirici/yayıncı bilgisi ve nihai gizlilik URL'si. Destek e-postası: yilmazomurcan@gmail.com; destek URL'si: https://omurcan533.github.io/myMobileApp/support.html.
+- Geliştirici/yayıncı bilgisi ve nihai gizlilik URL'si. Destek e-postası: yilmazomurcan4125@gmail.com; destek URL'si: https://omurcan533.github.io/myMobileApp/support.html.
 - Anonim hesap ve ilişkili veriler için güvenli sunucu silme akışı ve webden talep yolu.
 - Mesajlar/açık odalar için bildirim, engelleme, içerik süzme ve moderasyon.
 - Sunucu verileri/loglar/yedekler için saklama sürelerinin doğrulanması; App Privacy ve Data safety formları.

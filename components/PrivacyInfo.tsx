@@ -44,7 +44,7 @@ export function PrivacyInfo({ onAccountDeleted, collapsible = false }: { onAccou
         setLinkFailed(false);
         void Linking.openURL('https://omurcan533.github.io/myMobileApp/privacy.html').catch(() => setLinkFailed(true));
       }} />
-      <Text style={styles.body}>yilmazomurcan@gmail.com</Text>
+      <Text style={styles.body}>yilmazomurcan4125@gmail.com</Text>
       <AccountDeletion onDeleted={onAccountDeleted} />
       {linkFailed && <Muted>{translate('Sayfa açılamadı. Yukarıdaki e-posta adresinden bize ulaşabilirsin.')}</Muted>}
     </ProfileSection>

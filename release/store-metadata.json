@@ -19,8 +19,13 @@
       "description": "Bring your friends together, split into teams, and get creative in Ucube Atölyesi — Oddity Workshop! Solve puzzles, compete in mini games, collect parts, and design a creature with your team.\n\nONE ROOM, TWO TEAMS\nCreate a room and share its code with friends, or join an open room. Once teams are set, work together toward your next win.\n\nA NEW CHALLENGE EACH ROUND\nTry anagrams, riddles, memory challenges, and reflex games. Mix things up with Pong, matching-color connections, and other mini games.\n\nWIN, COLLECT, CREATE\nUse the parts you earn to build your team's creature. Give it a name and discover the workshop's results together.\n\nPLAY AT YOUR OWN PACE\nChoose Quick, Standard, Epic, or Custom mode. In Custom mode, the host can choose which games to include.\n\nTURKISH AND ENGLISH\nChoose your own interface language. The host sets the room's question language, so everyone competes with the same puzzles.\n\nOnline play requires an internet connection. At least two players are needed to start. Player-written content is not translated by the app."
     }
   },
-  "supportEmail": "yilmazomurcan@gmail.com",
+  "supportEmail": "yilmazomurcan4125@gmail.com",
   "supportUrl": "https://omurcan533.github.io/myMobileApp/support.html",
   "privacyPolicyUrl": "https://omurcan533.github.io/myMobileApp/privacy.html",
-  "accountDeletionUrl": "https://omurcan533.github.io/myMobileApp/delete-account.html"
+  "accountDeletionUrl": "https://omurcan533.github.io/myMobileApp/delete-account.html",
+  "audience": {
+    "minimumTargetAge": 13,
+    "decisionDate": "2026-12-04",
+    "storeAgeRating": "pending-content-questionnaire"
+  }
 }

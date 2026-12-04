@@ -23,6 +23,10 @@ jobs:
         run: npm ci
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: Store preparation and native audio
+        run: |
+          npm run store:check
+          node --test scripts/native-sound.test.mjs
       - name: Room reconnect regression tests
         run: node --experimental-strip-types --test scripts/room-reconnect.test.mjs scripts/server-time.test.mjs scripts/coalesced-task.test.mjs
       - name: Gameplay regression tests

@@ -1,5 +1,7 @@
 # Ucube Atölyesi — yayın kontrol listesi
 
+**4 Aralık 2026 güncel durum:** [Hesaptan bağımsız hazırlıklar](account-independent-preparation.tr.md) ve [gerçek cihaz QA listesi](device-qa.tr.md). Aşağıdaki tarihli kayıtlar geçmiş çalışmalardır. İlk sürüm hedef kitlesi 13 yaş ve üzeri olarak kararlaştırıldı; resmi mağaza derecesi anketten çıkacak. Yeni destek adresi yilmazomurcan4125@gmail.com olarak güncellendi. Mağaza hesabı/sertifika veya başvuru bu hazırlıkta oluşturulmadı.
+
 3 Kasım 2026. İncelenen kaynak: omurcan533/myMobileApp, main; iPhone hazırlığı 390dca3 sonrası.
 Apple Developer, Google Play Console ve Expo/EAS hesaplarına henüz başlanmadığı kullanıcı tarafından doğrulandı.
 
@@ -65,7 +67,7 @@ Bu liste depo incelemesine dayanır. İngilizce içerik geçişi canlı veritaba
 
 - [x] TR/EN mağaza açıklamaları, alt başlıklar, kısa açıklamalar, anahtar kelimeler; karakter sınırları doğrulandı.
 - [x] Profilde TR/EN veri kullanım açıklaması; kişisel soru formunda oda paylaşımı açıklaması.
-- [x] Kullanıcının seçtiği herkese açık destek e-postası: yilmazomurcan@gmail.com.
+- [x] Kullanıcının seçtiği herkese açık destek e-postası: yilmazomurcan4125@gmail.com.
 - [x] TR/EN destek sayfası ve uygulama içi destek bağlantısı.
 - [x] Gizlilik veri dökümü ve inceleme/ekran görüntüsü çekim planı.
 - [x] Gizlilik politikası ve sunucu hesabı silme tamamlandı; moderasyon araçları eklendi; düzenli insan incelemesi ve cihaz testi bekliyor.
