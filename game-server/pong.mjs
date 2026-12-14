@@ -39,7 +39,8 @@ export function advancePong(state, dt, now) {
     state.tick = new Date(now).toISOString();
     if (now < state.serveAt) return;
     state.vx = state.serveDirection * 0.46;
-    state.vy = state.serveDirection * 0.23;
+    // Keep horizontal serve direction, but independently vary the playable vertical angle.
+    state.vy = (Math.random() < 0.5 ? -1 : 1) * (0.16 + Math.random() * 0.12);
     state.serveAt = null;
     state.serveDirection = null;
     return;
