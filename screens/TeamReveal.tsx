@@ -492,8 +492,6 @@ function GiantDiceDuelArena({
   busy: boolean;
 }) {
   const isDuelDone = duel.active_side === 'done';
-  const side = (isDuelDone ? 'B' : duel.active_side) as Side;
-  const color = teamColor(side);
   const turnPlayer = players.find((p) => p.id === duel.turn_player_id);
   const isMyTurn = !isDuelDone && duel.turn_player_id === me.id;
   const isHost = me.is_host;
@@ -543,8 +541,17 @@ function GiantDiceDuelArena({
 
   const lastRoll = duel.current_roll;
   const lastRoller = lastRoll ? players.find((p) => p.id === lastRoll.player_id) : null;
-  const activeDisplaySide = isRolling && lastRoller?.team_side ? lastRoller.team_side : side;
-  const activeColor = teamColor(activeDisplaySide);
+  const animatingServerRoll = currentKey !== settledRollKey;
+  const featuredPlayer = animatingServerRoll ? lastRoller ?? turnPlayer : turnPlayer;
+  const activeDisplaySide = featuredPlayer?.team_side ?? (isDuelDone ? 'B' : duel.active_side);
+  const featuredId = featuredPlayer?.id;
+  const roundScores = new Map(currentRoundRolls.map(roll => [roll.player_id, roll.total]));
+  const contenders = players.filter(player =>
+    player.team_side === activeDisplaySide &&
+    (!isTiebreaker || duel.tied_player_ids.includes(player.id) || roundScores.has(player.id) || player.id === featuredId),
+  );
+  const { width } = useWindowDimensions();
+  const diceSize = Math.min(96, Math.max(60, Math.floor((width - 120) / 2.4)));
 
   const shakeInterpolate = shakeAnim.interpolate({
     inputRange: [-1, 0, 1],
@@ -573,96 +580,57 @@ function GiantDiceDuelArena({
   };
 
   return (
-    <View style={[s.arenaCard, { borderColor: '#8658E5' }]}>
-      <LinearGradient
-        colors={['#2C1B58', '#10142D', '#090E21']}
-        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-      />
+    <View style={s.arenaCard} testID="neon-captain-arena">
+      <LinearGradient colors={['#160B36', '#26134C', '#100922']} style={StyleSheet.absoluteFill} />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={[s.arenaBeam, s.arenaBeamLeft]} />
+        <View style={[s.arenaBeam, s.arenaBeamRight]} />
+      </View>
 
-      {/* Arena Header */}
       <View style={s.arenaHeader}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 18 }}>🎲</Text>
-          <Text display style={[s.arenaTitle, { color: activeColor }]}>
-            {isDuelDone ? translate("DÜELLO TAMAMLANDI") : format("TAKIM {0} KAPTANLIK DÜELLOSU", activeDisplaySide)}
-          </Text>
-        </View>
-        <View
-          style={[
-            s.roundBadge,
-            { backgroundColor: isTiebreaker ? alpha(colors.gold, 0.28) : 'rgba(255,255,255,0.1)' },
-          ]}
-        >
-          <Text style={[s.roundBadgeText, isTiebreaker && { color: colors.gold }]}>
-            {isDuelDone ? translate("👑 KAPTANLAR BELLİ OLDU") : isTiebreaker ? format("⚡ {0}. TUR: EŞİTLİK BOZMA", duel.round) : format("{0}. TUR", duel.round)}
-          </Text>
+        <Text display style={s.arenaTitle}>
+          {format("TAKIM {0} KAPTANLIK DÜELLOSU", activeDisplaySide)}
+        </Text>
+        <View style={s.roundBadge}>
+          <Text style={s.roundBadgeText}>{format("{0}. TUR", duel.round)}</Text>
         </View>
       </View>
 
-      {/* Turn / Rolling Banner */}
-      {isDuelDone && !isRolling ? (
-        <View style={[s.turnBanner, { borderColor: colors.gold, backgroundColor: 'rgba(255, 181, 46, 0.2)' }]}>
-          <Ionicons name="trophy" size={32} color={colors.gold} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[s.turnLabel, { color: colors.gold }]}>
-               {translate("🎉 HER İKİ KAPTAN DA SEÇİLDİ!")} </Text>
-            <Text style={s.turnSubtitle}>
-               {translate("Kaptanlık düellosu başarıyla tamamlandı, oyun başlayabilir!")} </Text>
-          </View>
-          <Ionicons name="ribbon" size={26} color={colors.gold} />
-        </View>
-      ) : isRolling ? (
-        <View style={[s.turnBanner, { borderColor: colors.gold, backgroundColor: 'rgba(255, 181, 46, 0.16)' }]}>
-          {lastRoller && (
-            <Avatar source={avatarFor(lastRoller.nickname, lastRoller.avatar_id)} size={40} ring={colors.gold} glow />
-          )}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[s.turnLabel, { color: colors.gold }]}>
-              🎲 {lastRoller?.nickname ?? translate("Oyuncu")}  {translate("ZARLARI ATIYOR…")} </Text>
-            <Text style={s.turnSubtitle}>{translate("Zarlar yuvarlanıyor, tüm oda canlı izliyor!")}</Text>
-          </View>
-          <Pulse amount={1.2}>
-            <Ionicons name="refresh-circle" size={24} color={colors.cyan} />
-          </Pulse>
-        </View>
-      ) : (
-        <View
-          style={[
-            s.turnBanner,
-            {
-              borderColor: isMyTurn ? colors.gold : alpha(color, 0.5),
-              backgroundColor: isMyTurn ? 'rgba(255, 181, 46, 0.16)' : 'rgba(5, 12, 24, 0.85)',
-            },
-          ]}
-        >
-          {turnPlayer && (
-            <Avatar
-              source={avatarFor(turnPlayer.nickname, turnPlayer.avatar_id)}
-              size={40}
-              ring={isMyTurn ? colors.gold : color}
-              glow={isMyTurn}
-            />
-          )}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[s.turnLabel, { color: isMyTurn ? colors.gold : colors.cyan }]}>
-              {isMyTurn ? translate("👉 SENİN SIRAN!") : format("SIRA: {0}", turnPlayer?.nickname ?? translate("Oyuncu"))}
-            </Text>
-            <Text style={s.turnSubtitle}>
-              {isMyTurn
-                ? translate("Lider olmak için zarları at!")
-                : format("{0} butona basarak zarlarını atıyor…", turnPlayer?.nickname ?? translate("Oyuncu"))}
-            </Text>
-          </View>
-          {isMyTurn && (
-            <Pulse amount={1.2}>
-              <Ionicons name="sparkles" size={24} color={colors.gold} />
-            </Pulse>
-          )}
-        </View>
-      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={contenders.length > 2}
+        contentContainerStyle={s.contenders} accessibilityLabel={translate("Bu Turun Zarları:")}>
+        {contenders.map(player => {
+          const active = player.id === featuredId && (!isDuelDone || isRolling);
+          const score = roundScores.get(player.id);
+          const leading = score !== undefined && score === maxRollInRound;
+          const accent = active ? '#CA83FF' : '#68D8F7';
+          return <View key={player.id} style={[s.contender, {borderColor: accent}, active && s.contenderActive]}>
+            <LinearGradient colors={active ? ['#512480', '#211141'] : ['#172C56', '#131634']}
+              style={[StyleSheet.absoluteFill, {borderRadius: 16}]} />
+            <Avatar source={avatarFor(player.nickname, player.avatar_id)} size={54} ring={accent} glow={active} />
+            <Text numberOfLines={2} style={s.contenderName}>{player.nickname}</Text>
+            <View style={s.contenderScore}>
+              <Text display style={s.contenderNumber}>{score ?? '–'}</Text>
+              {leading && <Ionicons name="star" size={13} color={colors.gold} />}
+            </View>
+          </View>;
+        })}
+      </ScrollView>
+
+      <View style={[s.turnBanner, isMyTurn && s.turnBannerMine]}>
+        <Ionicons name={isDuelDone && !isRolling ? 'trophy' : isMyTurn ? 'sparkles' : 'time-outline'}
+          size={19} color={isDuelDone ? colors.gold : '#D9AAFF'} />
+        <Text style={s.turnLabel} accessibilityLiveRegion="polite">
+          {isRolling ? translate("Zarlar Dönüyor…")
+            : isDuelDone ? translate("👑 KAPTANLAR BELLİ OLDU")
+            : isMyTurn ? translate("👉 SENİN SIRAN!")
+            : format("SIRA: {0}", turnPlayer?.nickname ?? translate("Oyuncu"))}
+        </Text>
+      </View>
 
       {/* GIANT DICE TABLE (Ekranın Büyük Kısmı) */}
       <View style={s.diceTable}>
+        <LinearGradient colors={['#1C103433', '#381A66', '#160C2C']} style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={s.arenaFloor} />
         <Animated.View
           style={[
             s.diceRow,
@@ -671,9 +639,9 @@ function GiantDiceDuelArena({
             },
           ]}
         >
-          <DieFace value={lastRoll?.d1 ?? 6} rolling={isRolling} size={88} />
+          <DieFace value={lastRoll?.d1 ?? 6} rolling={isRolling} size={diceSize} />
           <View style={{ width: 14 }} />
-          <DieFace value={lastRoll?.d2 ?? 6} rolling={isRolling} size={88} />
+          <DieFace value={lastRoll?.d2 ?? 6} rolling={isRolling} size={diceSize} />
         </Animated.View>
 
         {/* Big Score Bubble */}
@@ -685,7 +653,7 @@ function GiantDiceDuelArena({
             </View>
           ) : lastRoll ? (
             <View style={s.totalBadge}>
-              <Text style={s.lastRollerName}>{lastRoller?.nickname}: </Text>
+              <Text style={s.lastRollerName} numberOfLines={1}>{lastRoller?.nickname ?? translate("Oyuncu")}</Text>
               <Text style={s.totalNumber}>
                 {lastRoll.d1} + {lastRoll.d2} = {lastRoll.total}
               </Text>
@@ -712,7 +680,7 @@ function GiantDiceDuelArena({
           <Pulse amount={1.03}>
             <Btn
               title={translate("ZARLARI AT 🎲🎲")}
-              tone="gold"
+              tone="violet"
               size="lg"
               loading={busy || isRolling}
               onPress={handleRollPress}
@@ -742,33 +710,6 @@ function GiantDiceDuelArena({
           </View>
         )}
       </View>
-
-      {/* Round Rolls Board (Mevcut Tur Skorları) */}
-      {currentRoundRolls.length > 0 && (
-        <View style={s.standingsBox}>
-          <Text style={s.standingsTitle}>{translate("Bu Turun Zarları:")}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.standingsScroll}
-          >
-            {currentRoundRolls.map((r) => {
-              const p = players.find((pl) => pl.id === r.player_id);
-              const isLead = r.total === maxRollInRound;
-              return (
-                <View key={r.player_id} style={[s.standingChip, isLead && s.standingChipLead]}>
-                  <Avatar source={avatarFor(p?.nickname, p?.avatar_id)} size={22} ring={isLead ? colors.gold : color} />
-                  <Text numberOfLines={1} style={s.standingNick}>{p?.nickname}</Text>
-                  <Text style={[s.standingScore, isLead && { color: colors.gold }]}>
-                    🎲 {r.total}
-                  </Text>
-                  {isLead && <Ionicons name="star" size={11} color={colors.gold} />}
-                </View>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
 
       {/* Tie notice */}
       {isTiebreaker && (
@@ -1017,9 +958,9 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
         {/* Header Row */}
         <View style={s.headerRow}>
           <View style={s.heading}>
-            <Eyebrow color={colors.mint}>{isPlacingTeams ? translate("Takım dağılımı") : translate("Kaptan seçimi")}</Eyebrow>
+            {(!isDuelActive || isPlacingTeams) && <Eyebrow color={colors.mint}>{isPlacingTeams ? translate("Takım dağılımı") : translate("Kaptan seçimi")}</Eyebrow>}
             <Text display style={[s.title,{fontSize:28}]}>
-              {isPlacingTeams ? translate("Takımın belirleniyor") : translate("Sırayla zar atın")}
+              {isPlacingTeams ? translate("Takımın belirleniyor") : isDuelActive ? translate("Kaptan seçimi") : translate("Sırayla zar atın")}
             </Text>
             <Text style={s.subtitle}>{isPlacingTeams ? translate("Birazdan takımını ve görevini göreceksin.") : translate("En yüksek zarı atan takım kaptanı olur.")}</Text>
           </View>
@@ -1173,13 +1114,7 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
                    {translate("Takımlar oluşturuldu! Kurucunun zar düellosunu başlatması bekleniyor…")} </Text>
               </View>
             )
-          ) : !captainsFinished ? (
-            <View style={s.hostWaiting}>
-              <Ionicons name="dice" size={18} color={colors.gold} />
-              <Text style={s.hostWaitingText}>
-                 {translate("Tüm kaptanlar zar düellosuyla seçilince oyun başlayabilir")} </Text>
-            </View>
-          ) : ctx.me.is_host ? (
+          ) : !captainsFinished ? null : ctx.me.is_host ? (
             <View style={s.hostActions}>
               <Btn
                 title={translate("Takımları Karıştır")}
@@ -1255,51 +1190,52 @@ const s = StyleSheet.create({
 
   /* Giant Arena Styles */
   arenaCard: {
-    borderRadius: 24,
-    borderWidth: 2,
-    backgroundColor: colors.glassStrong,
-    padding: 14,
-    gap: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
+    borderRadius: 24, borderWidth: 1, borderColor: '#8F4EE4', backgroundColor: '#160B36',
+    padding: 14, gap: 14, overflow: 'hidden',
   },
-  arenaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-    paddingBottom: 8,
+  arenaBeam: {
+    position: 'absolute', width: '72%', height: 42, top: 72, borderRadius: 28,
+    borderWidth: 2, borderColor: '#C377FF55', backgroundColor: '#853AFB26',
   },
-  arenaTitle: { fontSize: 14, fontWeight: '900', letterSpacing: 0.5 },
-  roundBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  roundBadgeText: { color: colors.textSoft, fontSize: 10.5, fontWeight: '900' },
-
+  arenaBeamLeft: {left: '-36%', transform: [{rotate: '31deg'}]},
+  arenaBeamRight: {right: '-36%', transform: [{rotate: '-31deg'}]},
+  arenaHeader: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10},
+  arenaTitle: {flex: 1, color: '#E7C6FF', fontSize: 13, fontWeight: '900'},
+  roundBadge: {
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20,
+    backgroundColor: '#42216C', borderWidth: 1, borderColor: '#9557DA',
+  },
+  roundBadgeText: {color: '#F5E7FF', fontSize: 11, fontWeight: '900'},
+  contenders: {flexGrow: 1, gap: 10, paddingVertical: 5, paddingHorizontal: 4},
+  contender: {
+    flex: 1, minWidth: 110, alignItems: 'center', justifyContent: 'space-between', gap: 6,
+    padding: 9, borderRadius: 16, borderWidth: 1, backgroundColor: '#20133A',
+  },
+  contenderActive: {
+    borderWidth: 2, shadowColor: '#C076FF', shadowOpacity: 0.75,
+    shadowRadius: 9, shadowOffset: {width: 0, height: 0}, elevation: 4,
+  },
+  contenderName: {color: colors.text, fontSize: 13, fontWeight: '800', textAlign: 'center'},
+  contenderScore: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 44, justifyContent: 'center',
+    borderRadius: 18, paddingHorizontal: 8, backgroundColor: '#100B30',
+  },
+  contenderNumber: {color: '#F5E7FF', fontSize: 19, fontWeight: '900'},
   turnBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 24, borderWidth: 1,
+    borderColor: '#8F4EE4', backgroundColor: '#291249', maxWidth: '100%',
   },
-  turnLabel: { fontSize: 13, fontWeight: '900', letterSpacing: 0.4 },
-  turnSubtitle: { color: colors.textSoft, fontSize: 11, fontWeight: '600' },
-
+  turnBannerMine: {borderColor: '#E0A2FF', backgroundColor: '#4B1E80'},
+  turnLabel: {flexShrink: 1, color: '#F4E4FF', fontSize: 13, fontWeight: '900', textAlign: 'center'},
   diceTable: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#120E2C',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#6D45BF',
-    gap: 12,
+    alignItems: 'center', justifyContent: 'center', paddingTop: 21, paddingBottom: 12,
+    borderRadius: 19, overflow: 'hidden', gap: 14,
+  },
+  arenaFloor: {
+    position: 'absolute', top: 63, height: 55, width: '90%', borderRadius: 120,
+    borderWidth: 3, borderColor: '#C468FF', backgroundColor: '#7731D04A',
+    shadowColor: '#C468FF', shadowRadius: 13, shadowOpacity: 0.8, shadowOffset: {width: 0, height: 0},
   },
   diceRow: {
     flexDirection: 'row',
@@ -1326,11 +1262,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 181, 46, 0.2)',
+    backgroundColor: '#261040',
     borderWidth: 1,
-    borderColor: alpha(colors.gold, 0.5),
+    borderColor: '#9651D4',
+    maxWidth: '96%', gap: 7,
   },
-  lastRollerName: { color: colors.textSoft, fontSize: 13, fontWeight: '700' },
+  lastRollerName: { color: colors.textSoft, flexShrink: 1, fontSize: 13, fontWeight: '700' },
   totalNumber: { color: colors.gold, fontSize: 16, fontWeight: '900' },
   waitingBadge: {
     paddingHorizontal: 12,
@@ -1344,7 +1281,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   rollBtn: {
-    height: 56,
+    height: 56, borderWidth: 1, borderColor: '#D792FF',
   },
   spectatorRow: {
     flexDirection: 'row',
@@ -1354,32 +1291,6 @@ const s = StyleSheet.create({
     paddingVertical: 6,
   },
   spectatorText: { color: colors.textSoft, fontSize: 12, fontWeight: '700', textAlign: 'center' },
-
-  standingsBox: {
-    gap: 6,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-    paddingTop: 8,
-  },
-  standingsTitle: { color: colors.muted, fontSize: 10.5, fontWeight: '800' },
-  standingsScroll: { gap: 6 },
-  standingChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  standingChipLead: {
-    backgroundColor: 'rgba(255, 181, 46, 0.16)',
-    borderColor: alpha(colors.gold, 0.5),
-  },
-  standingNick: { color: colors.text, fontSize: 11, fontWeight: '700', maxWidth: 80 },
-  standingScore: { color: colors.textSoft, fontSize: 11, fontWeight: '900' },
 
   tieNotice: {
     flexDirection: 'row',
