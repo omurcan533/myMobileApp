@@ -49,6 +49,24 @@ test('Pong holds the ball for 1.5 seconds after a goal while paddles can still m
   assert.ok(frame.x < 0.5);
 });
 
+test('new Pong serves vary vertically while preserving the server-authoritative horizontal direction', () => {
+  let up = false;
+  let down = false;
+  for (let i = 0; i < 256; i++) {
+    const serveDirection = i % 2 === 0 ? 1 : -1;
+    const frame = state({vx:0,vy:0,serveAt:1500,serveDirection});
+    advancePong(frame,1/60,1499);
+    assert.equal(frame.vx,0,'a serve must not begin before its scheduled time');
+    advancePong(frame,1/60,1500);
+    assert.equal(frame.vx,serveDirection*0.46);
+    assert.ok(Math.abs(frame.vy)>=0.16 && Math.abs(frame.vy)<=0.28,'vertical angle stays playable');
+    up ||= frame.vy<0;
+    down ||= frame.vy>0;
+    assert.equal(frame.serveAt,null);
+  }
+  assert.ok(up&&down,'multiple serves should be able to travel up or down');
+});
+
 test('two players and a spectator receive authoritative WebSocket frames and only owners can move a paddle', { timeout: 9000 }, async () => {
   const finishes = [];
   let endsAt = Date.now() + 4300;
