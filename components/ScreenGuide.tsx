@@ -19,11 +19,12 @@ export function resetScreenGuide() {
   return AsyncStorage.removeItem(key);
 }
 
-export function ScreenGuide({ screen, children, revision = 0, eligible = true }: {
-  screen: keyof typeof guides; children: ReactNode; revision?: number; eligible?: boolean;
+export function ScreenGuide({ screen, children, revision = 0, eligible = true, deferChildren = false }: {
+  screen: keyof typeof guides; children: ReactNode; revision?: number; eligible?: boolean; deferChildren?: boolean;
 }) {
   const en = useLanguage() === 'en';
   const [visible, setVisible] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [seen, setSeen] = useState<string[]>([]);
   const [trTitle, trText, enTitle, enText] = guides[screen];
   useEffect(() => {
@@ -34,8 +35,12 @@ export function ScreenGuide({ screen, children, revision = 0, eligible = true }:
       if (active) {
         setSeen(entries);
         setVisible(!entries.includes('*') && !entries.includes(screen));
+        setLoaded(true);
       }
-    }).catch(console.warn);
+    }).catch(error => {
+      console.warn(error);
+      if (active) setLoaded(true);
+    });
     return () => { active = false; };
   }, [eligible, revision, screen]);
 
@@ -45,7 +50,7 @@ export function ScreenGuide({ screen, children, revision = 0, eligible = true }:
   }
 
   return <>
-    {children}
+    {(!deferChildren || (loaded && !visible)) && children}
     <Sheet centered visible={visible && eligible} onClose={() => dismiss()}>
       <Title size={23}>{en ? enTitle : trTitle}</Title>
       <Muted>{en ? enText : trText}</Muted>

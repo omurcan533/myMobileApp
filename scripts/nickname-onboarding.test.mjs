@@ -130,8 +130,8 @@ test('screen guides remember dismissal and skip, and can be restarted', async ()
   const modules={react:React,'@react-native-async-storage/async-storage':storage,'../lib/i18n':{useLanguage:()=>language},
    './ui':{Btn:'Btn',Muted:'Muted',Sheet:'Sheet',Title:'Title'}};
   vm.runInNewContext(source,{exports,React,console,require:name=>modules[name]});
-  return {reset:exports.resetScreenGuide,render(revision=0,eligible=true){
-   index=0;const tree=exports.ScreenGuide({screen,revision,eligible});const callback=effect;effect=undefined;callback?.();return tree;
+  return {reset:exports.resetScreenGuide,render(revision=0,eligible=true,deferChildren=false){
+   index=0;const tree=exports.ScreenGuide({screen,revision,eligible,deferChildren,children:{type:'Animation',props:{}}});const callback=effect;effect=undefined;callback?.();return tree;
   }};
  };
  const tr=mountGuide('tr','home');
@@ -152,4 +152,19 @@ test('screen guides remember dismissal and skip, and can be restarted', async ()
  assert.equal(nodes(results.render(),'Sheet')[0].props.visible,false);
  await results.reset();results.render(1);await flush();
  assert.equal(nodes(results.render(1),'Sheet')[0].props.visible,true);
+ await results.reset();
+ const teams=mountGuide('tr','team_reveal');
+ assert.equal(nodes(teams.render(0,true,true),'Animation').length,0);
+ await flush();
+ let teamTree=teams.render(0,true,true);
+ assert.equal(nodes(teamTree,'Sheet')[0].props.visible,true);
+ assert.equal(nodes(teamTree,'Animation').length,0);
+ nodes(teamTree,'Btn').find(node=>node.props.title==='Anladım').props.onPress();
+ assert.equal(nodes(teams.render(0,true,true),'Animation').length,1);
+ const visitedTeams=mountGuide('tr','team_reveal');
+ visitedTeams.render(0,true,true);await flush();
+ teamTree=visitedTeams.render(0,true,true);
+ assert.equal(nodes(teamTree,'Sheet')[0].props.visible,false);
+ assert.equal(nodes(teamTree,'Animation').length,1);
+
 });
