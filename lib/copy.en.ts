@@ -1,5 +1,7 @@
 // English counterparts for authored UI copy. Never apply this dictionary to player-entered text.
 export const ENGLISH_COPY: Record<string, string> = {
+  "Zar sonuçları": "Dice results",
+  "İlerle": "Continue",
   "Doğru cevabı ilk gönderen takımına puan ve parça kazandırır.": "The first correct answer wins points and a part for your team.",
   "Her oyuncu cevabını doğrudan gönderir. İlk doğru cevap takımına puan ve parça kazandırır.": "Every player can submit an answer. The first correct answer earns points and a part for their team.",
   "İlk doğru cevap": "First correct answer",

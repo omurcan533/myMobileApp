@@ -483,12 +483,14 @@ function GiantDiceDuelArena({
   players,
   me,
   onRoll,
+  onContinue,
   busy,
 }: {
   duel: CaptainDuelState;
   players: Player[];
   me: Player;
   onRoll: () => Promise<void>;
+  onContinue: () => void;
   busy: boolean;
 }) {
   const isDuelDone = duel.active_side === 'done';
@@ -671,12 +673,29 @@ function GiantDiceDuelArena({
 
       {/* Action Button: "ZARLARI AT 🎲🎲" */}
       <View style={s.actionRow}>
-        {isDuelDone && !isRolling ? (
-          <View style={{ alignItems: 'center', paddingVertical: 6, gap: 4 }}>
-            <Text style={{ color: colors.gold, fontWeight: '900', fontSize: 14 }}>
-               {translate("👑 Kaptanlar Seçildi! Sonuçlar gösteriliyor…")} </Text>
-          </View>
-        ) : isMyTurn ? (
+        {isDuelDone ? (!isRolling && (
+          <>
+            <Text display style={s.resultsTitle}>{translate("Zar sonuçları")}</Text>
+            {duel.rolls.map(roll => {
+              const player = players.find(candidate => candidate.id === roll.player_id);
+              const captain = Object.values(duel.captains ?? {}).includes(roll.player_id);
+              return <View key={`${roll.player_id}:${roll.round}:${roll.rolled_at}`} style={s.resultRoll}>
+                {player && <Avatar source={avatarFor(player.nickname, player.avatar_id)} size={32}
+                  ring={captain ? colors.gold : teamColor(player.team_side)} />}
+                <View style={s.resultPlayer}>
+                  <Text numberOfLines={1} style={s.lastRollerName}>{player?.nickname ?? translate("Oyuncu")}</Text>
+                  <Text style={s.resultRound}>
+                    {player?.team_side ? `${teamName(player.team_side)} · ` : ''}{format("{0}. TUR", roll.round)}
+                  </Text>
+                </View>
+                <Text style={s.totalNumber} numberOfLines={1}>
+                  {`${roll.d1}\u00a0+\u00a0${roll.d2}\u00a0=\u00a0${roll.total}`}
+                </Text>
+              </View>;
+            })}
+            <Btn title={translate("İlerle")} icon="arrow-forward" tone="violet" size="lg" onPress={onContinue} />
+          </>
+        )) : isMyTurn ? (
           <Pulse amount={1.03}>
             <Btn
               title={translate("ZARLARI AT 🎲🎲")}
@@ -712,7 +731,7 @@ function GiantDiceDuelArena({
       </View>
 
       {/* Tie notice */}
-      {isTiebreaker && (
+      {isTiebreaker && !isDuelDone && (
         <View style={s.tieNotice}>
           <Ionicons name="flash" size={14} color={colors.gold} />
           <Text style={s.tieNoticeText}>
@@ -801,22 +820,10 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
   const isDuelStarted = captainDuel?.started === true || hasAnyRoll;
 
   const [summaryRollKey, setSummaryRollKey] = useState<string | null>(null);
-  const completedRollKey = captainDuel?.active_side === 'done'
-    ? captainDuel.current_roll?.rolled_at ?? 'done'
+  const completedRollKey = captainDuel?.active_side === 'done' && hasAnyRoll
+    ? captainDuel.current_roll?.rolled_at ?? captainDuel.rolls.at(-1)?.rolled_at ?? null
     : null;
   const showCaptainsSummary = completedRollKey !== null && summaryRollKey === completedRollKey;
-
-  useEffect(() => {
-    if (captainDuel?.active_side === 'done') {
-      const lastRollTime = captainDuel.current_roll?.rolled_at
-        ? new Date(captainDuel.current_roll.rolled_at).getTime()
-        : 0;
-      const isFreshRoll = Date.now() - lastRollTime < 5000;
-
-      const timer = setTimeout(() => setSummaryRollKey(completedRollKey), isFreshRoll ? 3600 : 0);
-      return () => clearTimeout(timer);
-    }
-  }, [captainDuel?.active_side, captainDuel?.current_roll?.rolled_at, completedRollKey]);
 
   const isDuelActive = hasInteractiveDuel && isDuelStarted && !showCaptainsSummary;
   const captainsFinished = hasInteractiveDuel ? captainDuel.active_side === 'done' : elapsed >= 10000;
@@ -894,7 +901,7 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     }
   };
 
-  if (!isPlacingTeams && captainsFinished && (!hasInteractiveDuel || showCaptainsSummary)) {
+  if (!isPlacingTeams && captainsFinished && (!hasInteractiveDuel || !hasAnyRoll || showCaptainsSummary)) {
     const myTeam = players.filter(player => player.team_side === ctx.me.team_side);
     const captain = myTeam.find(player => player.is_captain);
     const teammates = myTeam.filter(player => player.id !== ctx.me.id);
@@ -1036,6 +1043,7 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
               players={players}
               me={ctx.me}
               onRoll={handleRollDice}
+              onContinue={() => setSummaryRollKey(completedRollKey)}
               busy={busy}
             />
           </Reveal>
@@ -1114,7 +1122,7 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
                    {translate("Takımlar oluşturuldu! Kurucunun zar düellosunu başlatması bekleniyor…")} </Text>
               </View>
             )
-          ) : !captainsFinished ? null : ctx.me.is_host ? (
+          ) : isDuelActive || !captainsFinished ? null : ctx.me.is_host ? (
             <View style={s.hostActions}>
               <Btn
                 title={translate("Takımları Karıştır")}
@@ -1278,9 +1286,14 @@ const s = StyleSheet.create({
   },
   waitingBadgeText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
 
-  actionRow: {
-    gap: 6,
+  actionRow: { gap: 8 },
+  resultsTitle: { color: colors.text, fontSize: 17, fontWeight: '900' },
+  resultRoll: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12,
+    padding: 8, backgroundColor: '#251441',
   },
+  resultPlayer: { flex: 1, minWidth: 0 },
+  resultRound: { color: colors.textSoft, fontSize: 11 },
   rollBtn: {
     height: 56, borderWidth: 1, borderColor: '#D792FF',
   },
