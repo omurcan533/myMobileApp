@@ -22,7 +22,8 @@ function device({locale='en-US',saved=null,storageFails=false}={}){
 
 test('device locale selects English or Turkish, saved preference wins and persists across launches',async()=>{
  const tr=device({locale:'tr-TR'});await tr.initializeLanguage();assert.equal(tr.getLanguage(),'tr');
- const en=device({locale:'de-DE'});await en.initializeLanguage();assert.equal(en.getLanguage(),'en');
+ const unsupported=device({locale:'de-DE'});await unsupported.initializeLanguage();assert.equal(unsupported.getLanguage(),'tr');
+ const en=device({locale:'en-US'});await en.initializeLanguage();assert.equal(en.getLanguage(),'en');
  await tr.saveLanguage('en');assert.equal(tr.memory.get('appLanguage'),'en');
  const restored=device({locale:'tr-TR',saved:tr.memory.get('appLanguage')});await restored.initializeLanguage();assert.equal(restored.getLanguage(),'en');
  const offline=device({locale:'tr-TR',storageFails:true});await offline.initializeLanguage();assert.equal(offline.getLanguage(),'tr');
