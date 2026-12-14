@@ -1,3 +1,4 @@
+import { resetScreenGuide, ScreenGuide } from '../components/ScreenGuide';
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, Pressable, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -66,6 +67,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
   const modeSlideWidth = modeCarouselWidth || Math.max(220, windowWidth - 72);
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const joiningRef = useRef(false);
+  const [guideRevision, setGuideRevision] = useState(0);
   const [profile, setProfile] = useState<Profile>({ games: 0, wins: 0, lastRoom: null });
   const [sound, setSound] = useState(soundFx.isEnabled());
   const { toast, show } = useToast();
@@ -469,6 +471,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
   );
 
   return (
+    <ScreenGuide screen="home" revision={guideRevision}>
     <Screen>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* ================= ÜST BAR ================= */}
@@ -669,6 +672,8 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
                   </View>
                 </Card>
               </Reveal>
+              <Btn title={language === 'en' ? 'Restart tutorial' : 'Rehberi yeniden başlat'} icon="help-circle-outline" tone="ghost"
+                onPress={() => void resetScreenGuide().then(() => setGuideRevision(value => value + 1)).catch(console.warn)} />
               <SafetyProfile />
               <PrivacyInfo collapsible onAccountDeleted={onAccountDeleted} />
             </>
@@ -691,6 +696,7 @@ export function HomeScreen({ onEnter, avatarId, onAvatarChange, onAccountDeleted
       </Sheet>
       {toast}
     </Screen>
+    </ScreenGuide>
   );
 }
 

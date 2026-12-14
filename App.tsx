@@ -8,6 +8,7 @@ import { Sora_400Regular, Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from 
 import { Outfit_600SemiBold, Outfit_700Bold, Outfit_800ExtraBold, Outfit_900Black } from '@expo-google-fonts/outfit';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ScreenGuide } from './components/ScreenGuide';
 import { Btn, Float, Muted, Screen, Text, Title } from './components/ui';
 import { AvatarSelect } from './components/AvatarSelect';
 import { PartyBreak } from './components/PartyBreak';
@@ -97,7 +98,7 @@ function RoomView({ roomId, userId, catalog, onLeave, onEnter }: { roomId: strin
             (data.room.phase==='minigame'&&lastGame?.status==='done')}/>
       </View>}
   </View>;
-  const safe=(screen:React.ReactNode)=><RoomSafety ctx={ctx}><View style={{flex:1}}>{screen}{data.room.paused && <PauseOverlay ctx={ctx}/>}</View></RoomSafety>;
+  const safe=(screen:React.ReactNode)=><RoomSafety ctx={ctx}><View style={{flex:1}}><ScreenGuide key={data.room.phase} screen={data.room.phase} eligible={!activePlay && !data.room.paused}>{screen}</ScreenGuide>{data.room.paused && <PauseOverlay ctx={ctx}/>}</View></RoomSafety>;
   switch (data.room.phase) {
     case 'lobby': return safe(<LobbyScreen ctx={ctx} />);
     case 'team_reveal':

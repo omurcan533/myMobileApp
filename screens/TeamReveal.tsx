@@ -1,8 +1,9 @@
+import { getGameStyles } from '../lib/gameStyles';
 import { translate, useLanguage, format } from '../lib/i18n';
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Animated, Easing, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Avatar, Btn, Eyebrow, Pulse, Reveal, RoomExitButton, Screen, Muted, Text, Title, useToast } from '../components/ui';
 import { api } from '../lib/api';
 import { avatarFor, teamMascot } from '../lib/art';
@@ -51,19 +52,19 @@ function DieFace({ value, rolling = false, size = 88 }: { value: number; rolling
         width: size,
         height: size,
         borderRadius: radius,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F1E9FF',
         borderWidth,
-        borderColor: '#CBD5E1',
+        borderColor: '#B893FF',
         borderBottomWidth: bevelWidth,
-        borderBottomColor: '#94A3B8',
+        borderBottomColor: '#7545CF',
         padding: Math.max(3, Math.floor(size * 0.08)),
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
+        shadowColor: '#A16BFF',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.66,
         shadowRadius: 6,
         elevation: 6,
       }}
@@ -431,7 +432,7 @@ function TeamColumn({
       <View style={s.teamHeading}>
         <Image source={teamMascot(side)} style={s.mascot} />
         <View>
-          <View style={[s.teamBadge, { backgroundColor: alpha(color, 0.2), borderColor: alpha(color, 0.55) }]}>
+          <View style={[s.teamBadge, { backgroundColor: alpha(color, 0.2), borderColor: '#9B67F5' }]}>
             <View style={[s.teamDot, { backgroundColor: color }]} />
             <Text display style={s.teamTitle}>{translate("TAKIM")} {side}</Text>
           </View>
@@ -468,7 +469,7 @@ function CaptainCard({ player, side, winningRoll }: { player: Player; side: Side
           </View>
         )}
       </View>
-      <Ionicons name="ribbon" size={22} color={colors.gold} />
+      <MaterialCommunityIcons name="crown" size={26} color={colors.gold} />
     </View>
   );
 }
@@ -568,9 +569,9 @@ function GiantDiceDuelArena({
   };
 
   return (
-    <View style={[s.arenaCard, { borderColor: alpha(activeColor, 0.75) }]}>
+    <View style={[s.arenaCard, { borderColor: '#8658E5' }]}>
       <LinearGradient
-        colors={[alpha(activeColor, 0.35), 'rgba(5, 10, 20, 0.96)']}
+        colors={['#2C1B58', '#10142D', '#090E21']}
         style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
       />
 
@@ -914,11 +915,22 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     }
   };
 
+  const [anagramCount, setAnagramCount] = useState<3 | 5 | 7>(5);
+  const [riddleCount, setRiddleCount] = useState<3 | 5 | 7>(5);
+  const selectedGames = ctx.data.room.selected_games;
+  const hasAnagram = selectedGames?.includes('anagram') ?? ctx.data.room.mode !== 'custom';
+  const briefingGames = getGameStyles().filter(game => selectedGames?.includes(game.id));
+  const hasRiddle = selectedGames?.includes('riddle') ?? ctx.data.room.mode !== 'custom';
+
   const startGame = async () => {
     if (!ctx.me.is_host || !captainsFinished || busy) return;
     setBusy(true);
     try {
-      await api.startGame(ctx.data.room.id);
+      if (hasRiddle || hasAnagram) {
+        await api.startGameWithPuzzleCounts(ctx.data.room.id, anagramCount, riddleCount);
+      } else {
+        await api.startGame(ctx.data.room.id);
+      }
     } catch (error) {
       show((error as Error).message, 'error');
     } finally {
@@ -962,14 +974,29 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
           <View style={[s.roleTask,{borderColor:alpha(color,0.35)}]}>
             <Ionicons name={ctx.me.is_captain?'ribbon-outline':'bulb-outline'} size={22} color={color} />
             <View style={{flex:1,gap:8}}>
-              <Text style={s.roleTaskText}>{(ctx.data.room.selected_games?.includes('riddle') ?? ctx.data.room.mode !== 'custom')
-                ? (ctx.me.is_captain
-                  ? translate("Bilmecede takımının son cevabını sen göndereceksin.")
-                  : translate("Bilmecede fikrini kaptanına öner. Mini oyunlarda herkes oynar."))
-                : translate("Seçtiğiniz mini oyunlarda herkes oynar.")}</Text>
+              {(hasRiddle || hasAnagram) && <Text style={s.roleTaskText}>{translate("Her oyuncu cevabını doğrudan gönderir. İlk doğru cevap takımına puan ve parça kazandırır.")}</Text>}
+              {briefingGames.filter(game => game.id !== 'riddle' && game.id !== 'anagram').map(game => (
+                <View key={game.id} style={{gap:3}}>
+                  <Text style={s.roleTaskText}>{game.name}</Text>
+                  <Muted>{game.description}</Muted>
+                </View>
+              ))}
               {ctx.me.is_architect && <Text style={s.roleTaskText}>{translate("Mimar da sensin. Kazandığınız parçaları yaratığınıza sen yerleştireceksin.")}</Text>}
             </View>
           </View>
+          {ctx.me.is_host && [
+            {enabled: hasAnagram, label: "Harf Bulmacası", count: anagramCount, setCount: setAnagramCount},
+            {enabled: hasRiddle, label: "Bilmece", count: riddleCount, setCount: setRiddleCount},
+          ].filter(option => option.enabled).map(option => (
+            <View key={option.label} style={{alignSelf:'stretch', gap:8}}>
+              <Text>{translate(option.label)}</Text>
+              <View style={{flexDirection:'row', flexWrap:'wrap', gap:8}}>
+                {([3, 5, 7] as const).map(count => <Btn key={count} size="sm"
+                  title={format("{0} soru", count)} tone={option.count === count ? 'violet' : 'ghost'}
+                  onPress={() => option.setCount(count)} />)}
+              </View>
+            </View>
+          ))}
           <Muted style={s.roleCopy}>{translate("Kazandığınız her tur, yaratığınız için yeni bir parça getirir.")}</Muted>
         </ScrollView>
         <View style={s.roleFooter}>
@@ -1265,10 +1292,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    backgroundColor: '#120E2C',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: '#6D45BF',
     gap: 12,
   },
   diceRow: {

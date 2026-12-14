@@ -20,6 +20,7 @@ function mount(file,props,{saved=null,appearance=null,storageFails=false,rooms=[
   react,'react-native':{Pressable:'Pressable',Platform:{OS:'web'},StyleSheet:{create:v=>v},useWindowDimensions:()=>({width:400}),AppState:{addEventListener:()=>({remove(){}})}},
   '@react-native-async-storage/async-storage':{__esModule:true,default:storage},'expo-linear-gradient':{LinearGradient:'Gradient'},'expo-blur':{BlurView:'BlurView'},'@expo/vector-icons':{Ionicons:'Icon'},
   '../components/ui':ui,'./ui':ui,'../components/NicknameStep':{NicknameStep:'NicknameStep',validNickname:v=>v.trim().length>0},
+  '../components/ScreenGuide':{ScreenGuide:'ScreenGuide',resetScreenGuide:async()=>{}},
   '../components/PrivacyInfo':{PrivacyInfo:'PrivacyInfo'},'../components/SafetyProfile':{SafetyProfile:'SafetyProfile'},
   '../lib/art':{avatarFor:()=>'',art:{fox:''},AVATAR_OPTIONS:[]},'../lib/theme':{colors:new Proxy({},{get:()=> '#FFFFFF'}),gradients:{gold:[],primary:[]},alpha:()=>''},
   '../lib/i18n':{useLanguage:()=> 'tr',t:k=>k,translate:v=>v,format:(pattern,value)=>pattern.replace("{0}",String(value))},'../lib/profile':{getProfile:async()=>({games:0,wins:0,lastRoom:null}),levelOf:()=>({level:1,progress:0})},
@@ -109,4 +110,46 @@ test('failed name persistence stays on the step with an inline error and permits
  let fail=true;const h=mount('../components/NicknameStep.tsx',{initialValue:'Deniz',avatarId:'fox',onContinue:async()=>{if(fail)throw Error('storage');}});
  nodes(h.render(),'Btn')[0].props.onPress();await flush();let tree=h.render();assert.ok(nodes(tree,'Text').some(n=>n.props.accessibilityRole==='alert'));
  fail=false;nodes(tree,'Btn')[0].props.onPress();await flush();tree=h.render();assert.equal(nodes(tree,'Text').filter(n=>n.props.accessibilityRole==='alert').length,0);
+});
+
+test('screen guides remember dismissal and skip, and can be restarted', async () => {
+ const source=ts.transpileModule(readFileSync(new URL('../components/ScreenGuide.tsx',import.meta.url),'utf8'),
+  {compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
+ const memory=new Map();
+ const storage={__esModule:true,default:{
+  getItem:async key=>memory.get(key),setItem:async(key,value)=>memory.set(key,value),
+  removeItem:async key=>memory.delete(key),
+ }};
+ const mountGuide=(language,screen)=>{
+  const slots=[];let index=0;let deps;let effect;
+  const React={createElement:(type,props,...children)=>({type,props:{...props,children}}),Fragment:'Fragment',
+   useState(initial){const id=index++;if(!(id in slots))slots[id]=initial;return [slots[id],value=>{slots[id]=value}];},
+   useEffect(callback,next){if(!deps||next.some((item,i)=>item!==deps[i])){deps=next;effect=callback;}},
+  };
+  const exports={};
+  const modules={react:React,'@react-native-async-storage/async-storage':storage,'../lib/i18n':{useLanguage:()=>language},
+   './ui':{Btn:'Btn',Muted:'Muted',Sheet:'Sheet',Title:'Title'}};
+  vm.runInNewContext(source,{exports,React,console,require:name=>modules[name]});
+  return {reset:exports.resetScreenGuide,render(revision=0,eligible=true){
+   index=0;const tree=exports.ScreenGuide({screen,revision,eligible});const callback=effect;effect=undefined;callback?.();return tree;
+  }};
+ };
+ const tr=mountGuide('tr','home');
+ tr.render();await flush();
+ let tree=tr.render();
+ assert.equal(nodes(tree,'Sheet')[0].props.visible,true);
+ assert.equal(nodes(tree,'Title')[0].props.children[0],'Oyuna başla');
+ nodes(tree,'Btn').find(node=>node.props.title==='Anladım').props.onPress();
+ assert.equal(nodes(tr.render(),'Sheet')[0].props.visible,false);
+ const en=mountGuide('en','lobby');
+ en.render(0,false);await flush();
+ assert.equal(nodes(en.render(0,false),'Sheet')[0].props.visible,false);
+ en.render();await flush();tree=en.render();
+ assert.equal(nodes(tree,'Title')[0].props.children[0],'Game lobby');
+ nodes(tree,'Btn').find(node=>node.props.title==='Skip tutorial').props.onPress();
+ const results=mountGuide('en','results');
+ results.render();await flush();
+ assert.equal(nodes(results.render(),'Sheet')[0].props.visible,false);
+ await results.reset();results.render(1);await flush();
+ assert.equal(nodes(results.render(1),'Sheet')[0].props.visible,true);
 });

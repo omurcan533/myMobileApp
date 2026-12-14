@@ -1,3 +1,4 @@
+import { avatarFor } from '../lib/art';
 import { GamePreparation } from '../components/GamePreparation';
 import { RoundOutcome } from '../components/RoundOutcome';
 import { CountdownOverlay } from '../components/CountdownOverlay';
@@ -10,7 +11,7 @@ import {PlayHeader,PlayArea} from '../components/PlayHeader';
 import { Scoreboard } from '../components/Scoreboard';
 import {useNextShortcut} from '../components/NextShortcut';
 import {
-  Btn, Card, Chip, CoinPill, Eyebrow, Input, Muted, Screen, Sheet, Tap, Title, Text, useToast,
+  Avatar, Btn, Card, Chip, CoinPill, Eyebrow, Input, Muted, Screen, Sheet, Tap, Title, Text, useToast,
 } from '../components/ui';
 import { useNow } from '../hooks/useNow';
 import { api } from '../lib/api';
@@ -32,7 +33,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   const { data, me, catalog } = ctx;
   const { room } = data;
   const round = useMemo(() => currentRound(data.rounds), [data.rounds]);
-  const now = effNow(room, useNow(250,null,round?.status==='open'&&!!round.opens_at&&!room.paused));
+  const now = effNow(room, useNow(250,null,!room.paused && (round?.status === 'resolved' || !!round?.opens_at)));
   const {anchorRef,viewportRef,measure}=useNextShortcut(me.is_host&&round?.status==='resolved',round?.id);
   const advancing=useRef<string|null>(null);
   const [areaHeight,setAreaHeight]=useState(500);
@@ -67,6 +68,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   const captainName = data.players.find(player => player.team_side === me.team_side && player.is_captain)?.nickname ?? translate("Kaptan");
   const task = round.kind === 'anagram'
     ? translate("Harfleri düzenle. Doğru cevabı ilk gönderen takımına parça kazandırır.")
+    : round.kind === 'riddle' ? translate("Doğru cevabı ilk gönderen takımına puan ve parça kazandırır.")
     : me.is_captain ? translate("Kaptansın. Takımının cevabını sen gönder.")
       : format("Fikrini kaptanın {0} oyuncusuna öner.", captainName);
 
@@ -75,7 +77,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
       ? translate("Karışık harfleri çöz ve cevabı en hızlı şekilde yaz. İlk doğru cevap takımına parça kazandırır.")
       : round.kind === 'social'
         ? translate("Oyunculardan birini seçip takımına öner. Kaptan, takımın adına nihai cevabı gönderir.")
-        : translate("Tahminini önce takımına öner. Kaptan doğru cevabı gönderir; yanlış cevap parçayı rakibe verir.");
+        : translate("Her oyuncu cevabını doğrudan gönderir. İlk doğru cevap takımına puan ve parça kazandırır.");
     const startQuestion = async () => {
       if (!me.is_host || room.paused || busy) return;
       setBusy(true);
@@ -124,7 +126,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 
   const submit = () => {
     const body = text.trim();
-    if (!body || busy || room.paused || (round.opens_at && now < Date.parse(round.opens_at))) return;
+    if (!body || busy || lockedLeft > 0 || room.paused || (round.opens_at && now < Date.parse(round.opens_at))) return;
     run(async () => {
       const r = await api.submitAnswer(round.id, body);
       setText('');
@@ -167,6 +169,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
     .filter(answer => answer.round_id === round.id)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const winningAnswer = roundAnswers.find(answer => answer.is_correct && answer.side === round.winner_side);
+  const winnerPlayer = winningAnswer && data.players.find(player => player.id === winningAnswer.player_id);
   if (!isOpen) {
     const reason = winningAnswer
       ? format("{0} doğru cevabı gönderdi.", data.players.find(player => player.id === winningAnswer.player_id)?.nickname ?? translate("Oyuncu"))
@@ -180,6 +183,15 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
             nextLabel={translate("Sıradaki aşamaya geç")}
             onContinue={me.is_host ? continueGame : undefined}
             disabled={!continueReady || busy || room.paused} busy={busy}>
+            {round.kind !== 'social' && winnerPlayer && (
+              <Card accent={colors.gold} style={s.firstAnswer}>
+                <Avatar source={avatarFor(winnerPlayer.nickname, winnerPlayer.avatar_id)} size={52} ring={colors.gold} glow />
+                <View style={{flex:1}}>
+                  <Eyebrow icon="flash" color={colors.gold}>{translate("İlk doğru cevap")}</Eyebrow>
+                  <Title size={20}>{winnerPlayer.nickname}</Title>
+                </View>
+              </Card>
+            )}
             <View style={{gap:6}}>
               <Text style={s.revealedLabel}>{translate("Doğru Cevap")}</Text>
               <Text display style={s.revealedText}>{round.revealed_answer}</Text>
@@ -204,7 +216,9 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
   }
   return (
     <Screen key={round.id+String(isOpen)} active={isOpen}>
-      {isOpen&&<PlayHeader ctx={ctx} left={left} label={roundTitle} instructions={translate("Cevabını yazıp gönder. Bilmece ve grup sorularında takımın nihai cevabını kaptan gönderir. Takım kartlarına dokunarak puan, parça ve kredi detaylarını görebilirsin.")} onPause={pause} onJoker={myTeam&&(myTeam.jokers_left??0)>0&&!!round.opens_at&&now>=Date.parse(round.opens_at)&&!room.paused?joker:undefined} busy={busy}/>}
+      {isOpen&&<PlayHeader ctx={ctx} left={left} label={roundTitle} instructions={round.kind === 'social'
+        ? translate("Oyunculardan birini seçip takımına öner. Kaptan, takımın adına nihai cevabı gönderir.")
+        : translate("Her oyuncu cevabını doğrudan gönderir. İlk doğru cevap takımına puan ve parça kazandırır.")} onPause={pause} onJoker={myTeam&&(myTeam.jokers_left??0)>0&&!!round.opens_at&&now>=Date.parse(round.opens_at)&&!room.paused?joker:undefined} busy={busy}/>}
       <KeyboardAvoidingView onLayout={e=>setAreaHeight(e.nativeEvent.layout.height)} style={{ flex: 1,minHeight:0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
        <PlayArea active={isOpen} viewportRef={viewportRef} onLayout={measure}>
         <ScrollView key={round.id+':'+String(isOpen)} onScroll={measure} onContentSizeChange={measure} scrollEventThrottle={16} style={{flex:1,minHeight:0}} contentContainerStyle={[s.scroll,isOpen&&{gap:8,paddingTop:0,paddingBottom:8}]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -348,7 +362,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
                   )}
                 </Card>
               </View>
-            ) : round.kind === 'anagram' ? (
+            ) : (
               <View style={{ gap: 12 }}>
                 <Input
                   icon="create"
@@ -369,66 +383,6 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
                   loading={busy}
                   onPress={submit}
                 />
-              </View>
-            ) : (
-              <View style={{ gap: 12 }}>
-
-                <Input
-                  icon="create"
-                  value={me.is_captain ? final : text}
-                  onChangeText={me.is_captain ? setFinal : setText}
-                  placeholder={me.is_captain ? translate("Nihai cevap (Kaptan)…") : translate("Tahminini yaz…")}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={80}
-                />
-                {me.is_captain ? (
-                  <Btn
-                    title={translate("Takım cevabını gönder")}
-                    tone="primary"
-                    icon="shield-checkmark"
-                    disabled={!final.trim()}
-                    loading={busy}
-                    onPress={() => sendFinal(final)}
-                  />
-                ) : (
-                  <Btn
-                    title={translate("Kaptana öner")}
-                    tone="violet"
-                    icon="chatbubble-ellipses"
-                    disabled={!text.trim()}
-                    loading={busy}
-                    onPress={submit}
-                  />
-                )}
-                {suggestions.length > 0 && (
-                  <Card style={{ gap: 10 }}>
-                    <Eyebrow icon="chatbubbles" color={colors.muted}>{translate("Takım tahminleri")}</Eyebrow>
-                    <View style={s.chips}>
-                      {suggestions.map((a) => {
-                        const who = data.players.find((p) => p.id === a.player_id)?.nickname ?? '?';
-                        return (
-                          <Tap
-                            key={a.id}
-                            disabled={!me.is_captain}
-                            color={alpha(colors.cyan, 0.32)}
-                            accent={colors.cyan}
-                            scaleTo={0.93}
-                            onPress={() => sendFinal(a.body)}
-                            style={[s.chip, me.is_captain && { borderColor: alpha(colors.cyan, 0.5) }]}
-                          >
-                            <Text style={s.chipText}>{a.body}</Text>
-                            <Text style={s.chipWho}>{who} · {answerSeconds(a, round)}  {translate("sn")}</Text>
-                          </Tap>
-                        );
-                      })}
-                    </View>
-                    {me.is_captain && (
-                      <Muted style={{ fontSize: 12 }}>{translate("Bir tahmine dokun → takım adına gönder.")}</Muted>
-                    )}
-                  </Card>
-                )}
-
               </View>
             )
           }
@@ -491,6 +445,7 @@ function QuestionRound({ ctx }: { ctx: Ctx }) {
 }
 
 const s = StyleSheet.create({
+  firstAnswer: {flexDirection:'row', alignItems:'center', gap:12, backgroundColor:'#292042'},
   scroll: { gap: 14, paddingBottom: 36, paddingTop: 6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   bigIcon: {

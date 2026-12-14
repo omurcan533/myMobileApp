@@ -159,8 +159,9 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
     advancing.current=mg.id;
     setBusy(true);
     try {
-      if(mg.kind==='tug_of_war')await api.minigameTugContinue(mg.id);
-      const result=await api.advanceHost(data.room.id);
+      const result = mg.kind === 'tug_of_war'
+        ? await api.continueTugResult(mg.id)
+        : await api.advanceHost(data.room.id);
       if(!result.advanced)advancing.current=null;
     } catch (error) {
       advancing.current=null;
@@ -415,7 +416,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
         until={mg.kind==='survivor_memory' && mg.starts_at ? new Date(Date.parse(mg.starts_at)-9000).toISOString() : mg.starts_at}
         paused={data.room.paused} pausedAt={data.room.paused_at}/>}
       </PlayArea>
-      <NextShortcut visible={mg.kind==='pong'&&showShortcut&&!data.room.paused} ready={continueReady} wait={continueWait} busy={mg.kind==='pong'?!!pongShortcut?.busy:busy}
+      <NextShortcut visible={(mg.kind==='pong'||mg.kind==='tug_of_war')&&showShortcut&&!data.room.paused} ready={continueReady} wait={continueWait} busy={mg.kind==='pong'?!!pongShortcut?.busy:busy}
         onPress={()=>{if(mg.kind==='pong')void pongRematchRef.current?.continueGame();else void continueGame()}}/>
       {data.room.paused && (
         <View style={s.paused}>

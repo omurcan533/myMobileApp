@@ -139,6 +139,8 @@ export const api = {
   leaveRoom: (room: string) => rpc<void>('leave_room', { p_room: room }),
   kickRoomPlayer: (room: string, player: string) => rpc<void>('kick_room_player', { p_room: room, p_player: player }),
   startGame: (room: string) => rpc<void>('start_game', { p_room: room }),
+  startGameWithPuzzleCounts: (room: string, anagram: number, riddle: number) =>
+    rpc<void>('start_game_with_puzzle_counts', { p_room: room, p_anagram: anagram, p_riddle: riddle }),
   advance: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game', { p_room: room }),
   advanceHost: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game_host', { p_room: room }),
   confirmBriefing: (room: string) => rpc<void>('confirm_briefing', { p_room: room }),
@@ -185,7 +187,7 @@ export const api = {
   minigameTugPull: (id:string,force:number)=>rpc<{accepted:boolean;force:number}>('minigame_tug_pull',{p_minigame:id,p_force:force}),
   minigameTugDuration: (id:string,seconds:number)=>rpc<void>('minigame_tug_duration',{p_minigame:id,p_seconds:seconds}),
   minigameTugReplay: (id:string,seconds:number)=>rpc<string>('minigame_tug_replay',{p_minigame:id,p_seconds:seconds}),
-  minigameTugContinue: (id:string)=>rpc<void>('minigame_tug_continue',{p_minigame:id}),
+  continueTugResult: (id: string) => rpc<{ phase: string; advanced: boolean }>('continue_tug_result', { p_minigame: id }),
   partyLastAgeEvent: (room:string)=>rpc<string|null>('party_last_age_event',{p_room:room}),
   partyAgeResults: (event:string)=>rpc<{player_id:string;correct:number;total:number}[]>('party_age_results',{p_event:event}),
   saveFriendFacts: (room: string, facts: Record<string,string>) => rpc<void>('save_friend_facts',{p_room:room,p_facts:facts}),
