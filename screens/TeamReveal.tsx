@@ -654,8 +654,8 @@ function GiantDiceDuelArena({
           ) : lastRoll ? (
             <View style={s.totalBadge}>
               <Text style={s.lastRollerName} numberOfLines={1}>{lastRoller?.nickname ?? translate("Oyuncu")}</Text>
-              <Text style={s.totalNumber}>
-                {lastRoll.d1} + {lastRoll.d2} = {lastRoll.total}
+              <Text style={s.totalNumber} numberOfLines={1}>
+                {`${lastRoll.d1}\u00a0+\u00a0${lastRoll.d2}\u00a0=\u00a0${lastRoll.total}`}
               </Text>
               {lastRoll.total === maxRollInRound && (
                 <Ionicons name="star" size={16} color={colors.gold} style={{ marginLeft: 4 }} />
@@ -1243,6 +1243,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   scoreRow: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1268,7 +1269,7 @@ const s = StyleSheet.create({
     maxWidth: '96%', gap: 7,
   },
   lastRollerName: { color: colors.textSoft, flexShrink: 1, fontSize: 13, fontWeight: '700' },
-  totalNumber: { color: colors.gold, fontSize: 16, fontWeight: '900' },
+  totalNumber: { color: colors.gold, flexShrink: 0, fontSize: 16, fontWeight: '900' },
   waitingBadge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
