@@ -1,5 +1,7 @@
 // English counterparts for authored UI copy. Never apply this dictionary to player-entered text.
 export const ENGLISH_COPY: Record<string, string> = {
+  "İnşa süresi herkes rehberi onaylayıp kurucu başlattığında başlar.": "The build timer starts once everyone has acknowledged the instructions and the host starts.",
+  "Anladım": "Got it",
   "Zar sonuçları": "Dice results",
   "İlerle": "Continue",
   "Doğru cevabı ilk gönderen takımına puan ve parça kazandırır.": "The first correct answer wins points and a part for your team.",

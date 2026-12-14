@@ -143,6 +143,7 @@ export const api = {
     rpc<void>('start_game_with_puzzle_counts', { p_room: room, p_anagram: anagram, p_riddle: riddle }),
   advance: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game', { p_room: room }),
   advanceHost: (room: string) => rpc<{ phase: string; advanced: boolean }>('advance_game_host', { p_room: room }),
+  enableBuildingBriefing: (room: string) => rpc<void>('enable_building_briefing', { p_room: room }),
   confirmBriefing: (room: string) => rpc<void>('confirm_briefing', { p_room: room }),
   requestPongStart: (room: string) => rpc<void>('request_pong_start', { p_room: room }),
   submitAnswer: (round: string, body: string) =>

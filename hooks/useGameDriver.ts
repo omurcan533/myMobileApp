@@ -39,7 +39,7 @@ export function shouldAdvance(d: RoomData, now: number, myVoted: boolean, lastCa
       return false;
     }
     case 'building':
-      return now >= ms(room.phase_ends_at) + 300;
+      return !!room.phase_ends_at && now >= ms(room.phase_ends_at) + 300;
     case 'voting':
       // Herkesin oy verdiğini istemci göremez (oylar gizli); oy verdiysen düzenli yokla.
       return now >= ms(room.phase_ends_at) + 300 || (myVoted && now - lastCall > 2500);

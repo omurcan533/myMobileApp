@@ -15,14 +15,14 @@ import { Scoreboard } from './Scoreboard';
 
 export function GamePreparation(props: {
   ctx: Ctx; stageKey: string; title: string; task: string; rules: string;
-  busy?: boolean; disabled?: boolean; onStart: () => Promise<void> | void; children?: ReactNode;
+  busy?: boolean; disabled?: boolean; readyLabel?: string; onStart: () => Promise<void> | void; children?: ReactNode;
 }) {
   return <PreparationStage key={props.stageKey} {...props} />;
 }
 
-function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, disabled = false, onStart, children }: {
+function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, disabled = false, readyLabel, onStart, children }: {
   ctx: Ctx; stageKey: string; title: string; task: string; rules: string;
-  busy?: boolean; disabled?: boolean; onStart: () => Promise<void> | void; children?: ReactNode;
+  busy?: boolean; disabled?: boolean; readyLabel?: string; onStart: () => Promise<void> | void; children?: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
   const openSafety = useRoomSafety();
@@ -79,7 +79,7 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
       {!!ready.error && <Text accessibilityRole="alert" style={styles.error}>{ready.error}</Text>}
       {!!startError && <Text accessibilityRole="alert" style={styles.error}>{startError}</Text>}
       {ready.loading && ready.error ? <Btn title={translate("Yeniden yükle")} onPress={() => { void ready.refresh(); }} /> :
-        !ready.mineReady ? <Btn title={translate("Hazırım")} tone="success" loading={ready.saving}
+        !ready.mineReady ? <Btn title={readyLabel ?? translate("Hazırım")} tone="success" loading={ready.saving}
           disabled={ready.loading || disabled || ctx.data.room.paused} onPress={() => { void ready.setReady(true); }} /> :
         ctx.me.is_host && allReady ? <Btn title={translate("Herkes hazır · Başlat")}
           tone="success" loading={busy} disabled={!allReady || disabled || ctx.data.room.paused} onPress={() => { void start(); }} /> :

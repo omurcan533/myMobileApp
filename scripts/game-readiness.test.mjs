@@ -136,3 +136,38 @@ test('all mini games and questions have a shared three-second countdown with ful
     await db.close();
   }
 });
+
+test('building waits for every seated human before starting the shared timer', async () => {
+  const db = await fixture();
+  try {
+    await db.exec(readFileSync(new URL('../supabase/migrations/20261214230723_building_briefing.sql', import.meta.url), 'utf8'));
+    await asPlayer(db, host);
+    await db.query('select enable_building_briefing($1)', [room]);
+    await db.query("update rooms set phase='building', phase_ends_at=now()+interval '90 seconds' where id=$1", [room]);
+    assert.ok((await db.query('select phase_ends_at from rooms where id=$1', [room])).rows[0].phase_ends_at,
+      'an older guest retains the timed flow');
+    await db.query("update rooms set phase='minigame' where id=$1", [room]);
+    await asPlayer(db, guest);
+    await db.query('select enable_building_briefing($1)', [room]);
+    await db.query("update rooms set phase='building', phase_ends_at=now()+interval '90 seconds' where id=$1", [room]);
+    const deadline = async () => (await db.query('select phase_ends_at from rooms where id=$1', [room])).rows[0].phase_ends_at;
+    assert.equal(await deadline(), null);
+    await assert.rejects(db.query('update rooms set building_ready_a=true where id=$1',[room]), /too_early/);
+    await asPlayer(db, host);
+    await ready(db, 'building:' + room);
+    await assert.rejects(confirm(db), /players_not_ready/);
+    assert.equal(await deadline(), null);
+    await asPlayer(db, guest);
+    await ready(db, 'building:' + room);
+    await assert.rejects(confirm(db), /not_host/);
+    await asPlayer(db, host);
+    await confirm(db);
+    const endsAt = await deadline();
+    assert.ok(endsAt.getTime() > Date.now() + 88_000);
+    await confirm(db);
+    assert.equal((await deadline()).toISOString(), endsAt.toISOString());
+    await assert.rejects(ready(db, 'building:' + room), /readiness_closed/);
+  } finally {
+    await db.close();
+  }
+});

@@ -1,3 +1,4 @@
+import { GamePreparation } from '../components/GamePreparation';
 import { PartyBreak } from '../components/PartyBreak';
 import { PlayHeader } from '../components/PlayHeader';
 import { CaptainTransfer } from '../components/CaptainTransfer';
@@ -25,7 +26,9 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
   useLanguage();
   const { data, me } = ctx;
   const { width } = useWindowDimensions();
-  const now = useNow();
+  const preparing = !data.room.phase_ends_at;
+  const now = useNow(250, null, !preparing);
+  const [starting, setStarting] = useState(false);
   const left = secondsLeft(data.room.phase_ends_at, effNow(data.room, now));
   const [open, setOpen] = useState(false);
   const [workspaceHeight,setWorkspaceHeight]=useState(0);
@@ -54,6 +57,22 @@ export function BuildingScreen({ ctx }: { ctx: Ctx }) {
 
   const guard = (fn: () => Promise<unknown>) =>
     fn().catch((e) => show((e as Error).message, 'error'));
+
+  if (preparing) {
+    return <Screen>
+      <GamePreparation ctx={ctx} stageKey={'building:' + data.room.id}
+        title={translate("Yaratığını geliştir")}
+        task={translate("Mimar parçaları yerleştirir. Diğer oyuncular öneride bulunur. İki takım hazır olunca yaratıklar oylanır.")}
+        rules={translate("İnşa süresi herkes rehberi onaylayıp kurucu başlattığında başlar.")}
+        readyLabel={translate("Anladım")} busy={starting}
+        onStart={async () => {
+          setStarting(true);
+          try { await api.confirmBriefing(data.room.id); }
+          finally { setStarting(false); }
+        }}
+      />
+    </Screen>;
+  }
 
   return (
     <Screen active>

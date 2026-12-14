@@ -59,6 +59,10 @@ function RoomView({ roomId, userId, catalog, onLeave, onEnter }: { roomId: strin
   const { data, gone } = useRoom(roomId);
   const me = data?.players.find((p) => p.user_id === userId);
   useGameDriver(data, me?.id);
+  const playerId = me?.id;
+  useEffect(() => {
+    if (playerId) void api.enableBuildingBriefing(roomId).catch(console.warn);
+  }, [roomId, playerId]);
   const hasBots = data?.players.some(player => player.is_bot) ?? false;
   const phase = data?.room.phase;
   useEffect(()=>{
@@ -98,7 +102,7 @@ function RoomView({ roomId, userId, catalog, onLeave, onEnter }: { roomId: strin
             (data.room.phase==='minigame'&&lastGame?.status==='done')}/>
       </View>}
   </View>;
-  const safe=(screen:React.ReactNode)=><RoomSafety ctx={ctx}><View style={{flex:1}}><ScreenGuide key={data.room.phase} screen={data.room.phase} eligible={!activePlay && !data.room.paused} deferChildren={data.room.phase === 'team_reveal'}>{screen}</ScreenGuide>{data.room.paused && <PauseOverlay ctx={ctx}/>}</View></RoomSafety>;
+  const safe=(screen:React.ReactNode)=><RoomSafety ctx={ctx}><View style={{flex:1}}><ScreenGuide key={data.room.phase} screen={data.room.phase} eligible={!activePlay && !data.room.paused && data.room.phase !== 'building'} deferChildren={data.room.phase === 'team_reveal'}>{screen}</ScreenGuide>{data.room.paused && <PauseOverlay ctx={ctx}/>}</View></RoomSafety>;
   switch (data.room.phase) {
     case 'lobby': return safe(<LobbyScreen ctx={ctx} />);
     case 'team_reveal':
