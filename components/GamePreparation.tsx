@@ -47,7 +47,7 @@ function PreparationStage({ ctx, stageKey, title, task, rules, busy = false, dis
         <Ionicons name="ellipsis-horizontal" color={colors.text} size={22} />
       </Pressable>
     </View>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Title size={32}>{title}</Title>
       <Text style={styles.task}>{task}</Text>
       {minigame && <GamePractice kind={minigame.kind} id={minigame.id} rotated={minigame.pong_orientation==='rotated'} />}
