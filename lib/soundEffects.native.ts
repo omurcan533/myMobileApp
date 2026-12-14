@@ -26,6 +26,7 @@ class NativeSoundEngine{
  private mode:Promise<void>|null=null;
  private players=new Map<Effect,AudioPlayer>();
  private seeking=new Set<Effect>();
+ private replayPending=new Set<Effect>();
  constructor(){
   // Singleton lives for the app lifetime; native players are released on background.
   AppState.addEventListener('change',state=>{if(state!=='active')this.release();});
@@ -33,7 +34,7 @@ class NativeSoundEngine{
  private release(){
   this.epoch++;
   for(const player of this.players.values()){try{player.pause();player.remove();}catch{/* Cosmetic audio cannot break gameplay. */}}
-  this.players.clear();this.seeking.clear();
+  this.players.clear();this.seeking.clear();this.replayPending.clear();
  }
  setEnabled(value:boolean){this.enabled=value;if(!value)this.release();}
  isEnabled(){return this.enabled;}
@@ -44,12 +45,14 @@ class NativeSoundEngine{
    try{
     this.mode??=setAudioModeAsync({allowsRecording:false,playsInSilentMode:false,shouldPlayInBackground:false,interruptionMode:'mixWithOthers'}).catch(error=>{this.mode=null;throw error;});
     await this.mode;
-    if(!this.enabled||epoch!==this.epoch||Date.now()-at>500||this.seeking.has(name))return;
+    if(!this.enabled||epoch!==this.epoch||Date.now()-at>500)return;
+    // Retain a subsequent tap while the same audio player is seeking.
+    if(this.seeking.has(name)){this.replayPending.add(name);return;}
     let player=this.players.get(name);
     if(!player){player=createAudioPlayer(sources[name]);this.players.set(name,player);}
     this.seeking.add(name);
     try{await player.seekTo(0);if(this.enabled&&epoch===this.epoch&&Date.now()-at<=500)player.play();}
-    finally{if(epoch===this.epoch)this.seeking.delete(name);}
+    finally{if(epoch===this.epoch){this.seeking.delete(name);if(this.replayPending.delete(name))this.play(name);}}
    }catch{/* Missing/interrupted audio must never interrupt a round. */}
   })();
  }
