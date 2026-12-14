@@ -962,9 +962,11 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
           <View style={[s.roleTask,{borderColor:alpha(color,0.35)}]}>
             <Ionicons name={ctx.me.is_captain?'ribbon-outline':'bulb-outline'} size={22} color={color} />
             <View style={{flex:1,gap:8}}>
-              <Text style={s.roleTaskText}>{ctx.me.is_captain
-                ? translate("Bilmecede takımının son cevabını sen göndereceksin.")
-                : translate("Bilmecede fikrini kaptanına öner. Mini oyunlarda herkes oynar.")}</Text>
+              <Text style={s.roleTaskText}>{(ctx.data.room.selected_games?.includes('riddle') ?? ctx.data.room.mode !== 'custom')
+                ? (ctx.me.is_captain
+                  ? translate("Bilmecede takımının son cevabını sen göndereceksin.")
+                  : translate("Bilmecede fikrini kaptanına öner. Mini oyunlarda herkes oynar."))
+                : translate("Seçtiğiniz mini oyunlarda herkes oynar.")}</Text>
               {ctx.me.is_architect && <Text style={s.roleTaskText}>{translate("Mimar da sensin. Kazandığınız parçaları yaratığınıza sen yerleştireceksin.")}</Text>}
             </View>
           </View>
