@@ -171,6 +171,7 @@ function PlayerSpotlight({
     }, STAGE_REVEAL_MS);
 
     // 3. & 4. AŞAMA: Arc Motion (Kavisli Yol) + Squash & Stretch (1550 - 2500ms)
+    let cancelled = false;
     const flightTimer = setTimeout(() => {
       setPhaseText('flight');
       Animated.timing(flightVal, {
@@ -178,7 +179,8 @@ function PlayerSpotlight({
         duration: STAGE_FLIGHT_MS,
         easing: Easing.bezier(0.2, 0.0, 0.15, 1.0),
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (cancelled || !finished) return;
         // 5. AŞAMA: The Impact (2500ms - Çarpma anı)
         if (!hasImpacted.current) {
           hasImpacted.current = true;
@@ -193,8 +195,10 @@ function PlayerSpotlight({
     }, STAGE_REVEAL_MS + STAGE_SHAKE_MS);
 
     return () => {
+      cancelled = true;
       clearTimeout(shakeTimer);
       clearTimeout(flightTimer);
+      flightVal.stopAnimation();
     };
   }, [side, revealScale, revealOpacity, neonGlow, shakeVal, flightVal, impactBounce]);
 
@@ -830,8 +834,14 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     B: players.filter((player) => player.team_side === 'B'),
   };
 
+  const captainDuel = ctx.data.room.captain_duel;
+  const hasInteractiveDuel = !!captainDuel;
+  const hasAnyRoll = (captainDuel?.rolls?.length ?? 0) > 0;
+  const totalPlacementDuration = PLAYER_START_MS + players.length * PLAYER_INTERVAL_MS;
+  const isPlacingTeams = elapsed < totalPlacementDuration && !hasAnyRoll;
+
   const activeIndex = Math.floor((elapsed - PLAYER_START_MS) / PLAYER_INTERVAL_MS);
-  const activePlayer = activeIndex >= 0 && activeIndex < players.length && elapsed < PLAYER_START_MS + players.length * PLAYER_INTERVAL_MS
+  const activePlayer = isPlacingTeams && activeIndex >= 0 && activeIndex < players.length
     ? players[activeIndex]
     : null;
 
@@ -845,13 +855,6 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     lastLaunchKey.current = key;
     soundFx.teamLaunch();
   }, [activePlayer, phaseStartedAt]);
-
-  const captainDuel = ctx.data.room.captain_duel;
-  const hasInteractiveDuel = !!captainDuel;
-
-  const totalPlacementDuration = PLAYER_START_MS + players.length * PLAYER_INTERVAL_MS;
-  const hasAnyRoll = !!(captainDuel?.rolls && captainDuel.rolls.length > 0);
-  const isPlacingTeams = elapsed < totalPlacementDuration && !hasAnyRoll;
 
   // Kurucu "Zar Düellosuna Başla" butonuna bastı mı?
   const isDuelStarted = captainDuel?.started === true || hasAnyRoll;
@@ -950,7 +953,7 @@ function TeamReveal({ ctx }: { ctx: Ctx }) {
     }
   };
 
-  if (captainsFinished && (!hasInteractiveDuel || showCaptainsSummary)) {
+  if (!isPlacingTeams && captainsFinished && (!hasInteractiveDuel || showCaptainsSummary)) {
     const myTeam = players.filter(player => player.team_side === ctx.me.team_side);
     const captain = myTeam.find(player => player.is_captain);
     const teammates = myTeam.filter(player => player.id !== ctx.me.id);
