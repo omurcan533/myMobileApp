@@ -56,7 +56,7 @@ function MinigameRound({ ctx }: { ctx: Ctx }) {
   const startMs=originalMg?.starts_at?Date.parse(originalMg.starts_at):0;
   const countingIn=!!startMs&&serverNow()<startMs;
   const now = useNow(isPong || originalMg?.kind === 'survivor_memory' ? 1000 : countingIn ? 100 : 250,
-    null,isPong||originalMg?.status==='live'&&!!startMs&&!data.room.paused);
+    null,isPong||(!data.room.paused&&(originalMg?.status==='live'&&!!startMs||originalMg?.status==='done'&&!!originalMg.resolved_at)));
   const mg = originalMg;
   const [showDetails,setShowDetails]=useState(false);
   const [friendQuizOpen,setFriendQuizOpen]=useState(false);
