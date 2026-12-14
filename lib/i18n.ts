@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 export type Language = 'tr' | 'en';
 const KEY = 'appLanguage';
-let language: Language = 'en';
+let language: Language = 'tr';
 const listeners = new Set<() => void>();
 const dictionaries = {
   tr: { play: 'Oyna', how: 'Nasıl Oynanır', profile: 'Profil', newPlayer: 'Yeni Oyuncu', createRoom: 'Oda Oluştur', joinRoom: 'Odaya Katıl', publicRooms: 'Açık Odalar', language: 'Dil', gameArena: 'Çok oyunculu arena', teams: '2 Takım', heroDescription: 'İki takım, aynı bulmacalar. Parçaları kap, en absürt yaratığı inşa et!', nicknameRequired: 'Önce bir takma ad yaz', roomCodeRequired: 'Oda kodunu yaz.', roomTitle: 'Yeni Oda Kur', roomCreate: 'Oda Kur', roomJoin: 'Odaya Giriş Yap', nickname: 'Oyuncu adın', joinDescription: 'Arkadaşının paylaştığı kodu gir.', roomCode: 'ODA KODU', publicDescription: 'Herkese açık bekleyen ve devam eden oyunlar.', noRooms: 'Şimdilik açık oda yok', noRoomsHint: 'Bir oda kurduğunda burada görünecek.', roomsLoading: 'Açık odalar yükleniyor…', roomDescription: 'Hızlı, Standart ve Epik modlarda oyunlar rastgele seçilir. Özel modda oyunları sen belirlersin.', soundEffects: 'Ses efektleri', soundDescription: 'Oyun içi sesler ve geri bildirim' },
@@ -19,9 +19,9 @@ export function setLanguage(next: Language) {
 }
 export async function initializeLanguage() {
   const saved = await AsyncStorage.getItem(KEY).catch(() => null);
-  let device = 'en';
-  try { device = Intl.DateTimeFormat().resolvedOptions().locale.split(/[-_]/)[0]?.toLowerCase() ?? 'en'; } catch { /* Default to English if locale detection is unavailable. */ }
-  setLanguage(saved === 'tr' || saved === 'en' ? saved : device === 'tr' ? 'tr' : 'en');
+  let device = 'tr';
+  try { device = Intl.DateTimeFormat().resolvedOptions().locale.split(/[-_]/)[0]?.toLowerCase() ?? 'tr'; } catch { /* Default to Turkish if locale detection is unavailable. */ }
+  setLanguage(saved === 'tr' || saved === 'en' ? saved : device === 'en' ? 'en' : 'tr');
 }
 export async function saveLanguage(next: Language) {
   setLanguage(next);
@@ -32,7 +32,7 @@ export function useLanguage() {
   return useSyncExternalStore((callback) => {
     listeners.add(callback);
     return () => { listeners.delete(callback); };
-  }, getLanguage, () => 'en' as Language);
+  }, getLanguage, () => 'tr' as Language);
 }
 
 /** Localize existing game copy without changing server-side identifiers. */
